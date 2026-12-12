@@ -12,6 +12,7 @@ import Racing.Model
     exposing
         ( Car
         , ControlInput
+        , Difficulty(..)
         , DriverKind(..)
         , PartId(..)
         , RacePhase(..)
@@ -20,11 +21,13 @@ import Racing.Model
         , Track
         , TrackId(..)
         , VehicleId(..)
+        , allDifficulties
         , allParts
         , allTracks
         , allVehicles
         , maxUpgradeLevel
         , neutralInput
+        , opponentCount
         , stockUpgrades
         )
 import Racing.Physics as Physics
@@ -51,13 +54,15 @@ suite =
 vehicleAndUpgradeTests : () -> Test
 vehicleAndUpgradeTests _ =
     describe "Vehicles and 4x5 upgrades"
-        [ test "defines 3 distinct vehicles and 4 upgradeable parts with 5 tiers" <|
+        [ test "defines 6 distinct vehicles, 6 tracks, 4x5 upgrades, 7 opponents, and 3 AI difficulties" <|
             \_ ->
                 Expect.all
-                    [ \_ -> Expect.equal 3 (List.length allVehicles)
+                    [ \_ -> Expect.equal 6 (List.length allVehicles)
                     , \_ -> Expect.equal 4 (List.length allParts)
                     , \_ -> Expect.equal 5 maxUpgradeLevel
-                    , \_ -> Expect.equal 3 (List.length allTracks)
+                    , \_ -> Expect.equal 6 (List.length allTracks)
+                    , \_ -> Expect.equal 7 opponentCount
+                    , \_ -> Expect.equal 3 (List.length allDifficulties)
                     ]
                     ()
         , test "each vehicle has distinct base physics characteristics" <|
@@ -66,18 +71,31 @@ vehicleAndUpgradeTests _ =
                     kart =
                         Vehicle.baseSpec Kart125
 
+                    rally =
+                        Vehicle.baseSpec RallyTurbo
+
                     gt =
                         Vehicle.baseSpec GtCoupe
 
+                    muscle =
+                        Vehicle.baseSpec MuscleV8
+
                     f1 =
                         Vehicle.baseSpec FormulaV8
+
+                    lmp =
+                        Vehicle.baseSpec LmpProto
                 in
                 Expect.all
-                    [ \_ -> Expect.greaterThan gt.maxSpeed f1.maxSpeed
+                    [ \_ -> Expect.greaterThan f1.maxSpeed lmp.maxSpeed
+                    , \_ -> Expect.greaterThan gt.maxSpeed f1.maxSpeed
                     , \_ -> Expect.greaterThan kart.maxSpeed gt.maxSpeed
                     , \_ -> Expect.lessThan gt.mass kart.mass
+                    , \_ -> Expect.greaterThan gt.mass muscle.mass
+                    , \_ -> Expect.greaterThan gt.throttleOversteer muscle.throttleOversteer
+                    , \_ -> Expect.lessThan kart.offTrackPenalty rally.offTrackPenalty
+                    , \_ -> Expect.greaterThan f1.downforceGrip lmp.downforceGrip
                     , \_ -> Expect.greaterThan gt.steerRate kart.steerRate
-                    , \_ -> Expect.greaterThan gt.downforceGrip f1.downforceGrip
                     ]
                     ()
         , test "engine, tires, brakes, and aero upgrades improve their stats across 5 levels" <|
@@ -132,7 +150,7 @@ vehicleAndUpgradeTests _ =
 trackGeometryTests : () -> Test
 trackGeometryTests _ =
     describe "Track geometry and surface classification"
-        [ test "all 3 tracks have closed segments, curbs, sand traps, and valid starting grids" <|
+        [ test "all 6 tracks have closed segments, curbs, sand traps, scenery, and valid starting grids" <|
             \_ ->
                 let
                     checkTrack tid =
@@ -141,10 +159,10 @@ trackGeometryTests _ =
                                 Track.getTrack tid
 
                             grid =
-                                Track.startingGrid tr 6
+                                Track.startingGrid tr (1 + opponentCount)
 
                             allOnAsphalt =
-                                List.all (\slot -> Track.surfaceAt tr slot.pos == Asphalt) grid
+                                List.length grid == 8 && List.all (\slot -> Track.surfaceAt tr slot.pos == Asphalt) grid
 
                             allSandTrapsActive =
                                 List.all
@@ -159,11 +177,14 @@ trackGeometryTests _ =
 
                             hasCurbs =
                                 List.any .hasCurb tr.segments
+
+                            hasScenery =
+                                List.length tr.scenery >= 6
                         in
-                        tr.totalLength > 1500.0 && allOnAsphalt && allSandTrapsActive && hasCurbs && not (List.isEmpty tr.sandTraps)
+                        tr.totalLength > 1500.0 && allOnAsphalt && allSandTrapsActive && hasCurbs && hasScenery && not (List.isEmpty tr.sandTraps)
                 in
                 Expect.equal True (List.all checkTrack allTracks)
-        , test "non-adjacent asphalt segments never overlap on any of the 3 tracks" <|
+        , test "non-adjacent asphalt segments never overlap on any of the 6 tracks" <|
             \_ ->
                 let
                     noOverlap tid =
@@ -604,7 +625,7 @@ collisionTests _ =
 raceAndAiTests : () -> Test
 raceAndAiTests _ =
     describe "Race orchestration and AI driving"
-        [ test "countdown transitions to Racing and AI cars advance cleanly on all 3 tracks" <|
+        [ test "countdown transitions to Racing and 7 AI opponents advance cleanly on all 6 tracks" <|
             \_ ->
                 let
                     simTrack tid =
@@ -612,7 +633,7 @@ raceAndAiTests _ =
                             m0 =
                                 Game.init
                                     |> Game.update (Racing.Model.SelectTrack tid)
-                                    |> Game.update (Racing.Model.SetAiCount 3)
+                                    |> Game.update (Racing.Model.SetDifficulty Easy)
                                     |> Game.update Racing.Model.StartRace
 
                             -- 3.5s countdown + 4s racing = 450 fixed steps
@@ -632,9 +653,67 @@ raceAndAiTests _ =
                             allMoved =
                                 List.all (\c -> c.totalProgress > 250.0) aiCars
                         in
-                        mAfter.phase == Racing && allMoved && List.length aiCars == 3
+                        mAfter.phase == Racing && allMoved && List.length aiCars == opponentCount && List.length mAfter.cars == 1 + opponentCount
                 in
                 Expect.equal True (List.all simTrack allTracks)
+        , test "AI difficulty scales pace cleanly: Hard > Medium > Easy with 7 opponents each" <|
+            \_ ->
+                let
+                    simDiff diff =
+                        let
+                            m0 =
+                                Game.init
+                                    |> Game.update (Racing.Model.SelectTrack ApexCircuit)
+                                    |> Game.update (Racing.Model.SetDifficulty diff)
+                                    |> Game.update Racing.Model.StartRace
+
+                            runSteps n m =
+                                if n <= 0 then
+                                    m
+
+                                else
+                                    runSteps (n - 1) (Game.stepFixed Game.fixedDt neutralInput m)
+
+                            -- 3.5s countdown + 5.5s racing = 540 fixed steps (past Turn 1 & Turn 2)
+                            mAfter =
+                                runSteps 540 m0
+
+                            aiCars =
+                                List.filter (\c -> c.driver /= Human) mAfter.cars
+
+                            totalProg =
+                                List.foldl (\c acc -> acc + c.totalProgress) 0.0 aiCars
+
+                            avgProg =
+                                totalProg / toFloat (max 1 (List.length aiCars))
+
+                            bestProg =
+                                List.foldl (\c acc -> max acc c.totalProgress) 0.0 aiCars
+                        in
+                        { count = List.length aiCars
+                        , avg = avgProg
+                        , best = bestProg
+                        }
+
+                    easy =
+                        simDiff Easy
+
+                    medium =
+                        simDiff Medium
+
+                    hard =
+                        simDiff Hard
+                in
+                Expect.all
+                    [ \_ -> Expect.equal 7 easy.count
+                    , \_ -> Expect.equal 7 medium.count
+                    , \_ -> Expect.equal 7 hard.count
+                    , \_ -> Expect.greaterThan easy.avg medium.avg
+                    , \_ -> Expect.greaterThan medium.avg hard.avg
+                    , \_ -> Expect.greaterThan easy.best medium.best
+                    , \_ -> Expect.greaterThan medium.best hard.best
+                    ]
+                    ()
         , test "formatTime formats lap times as M:SS.cc" <|
             \_ ->
                 Expect.all

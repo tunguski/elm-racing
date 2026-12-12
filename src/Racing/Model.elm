@@ -3,6 +3,7 @@ module Racing.Model exposing
     , CameraMode(..)
     , Car
     , ControlInput
+    , Difficulty(..)
     , DriverKind(..)
     , KeyState
     , Model
@@ -11,6 +12,7 @@ module Racing.Model exposing
     , Particle
     , RacePhase(..)
     , SandTrap
+    , SceneryItem(..)
     , Screen(..)
     , SkidMark
     , Surface(..)
@@ -22,12 +24,15 @@ module Racing.Model exposing
     , Vec2
     , VehicleId(..)
     , VehicleSpec
+    , allDifficulties
     , allParts
     , allTracks
     , allVehicles
+    , difficultyName
     , emptyKeyState
     , maxUpgradeLevel
     , neutralInput
+    , opponentCount
     , partDescription
     , partName
     , stockUpgrades
@@ -53,13 +58,16 @@ type alias Vec2 =
 
 type VehicleId
     = Kart125
+    | RallyTurbo
     | GtCoupe
+    | MuscleV8
     | FormulaV8
+    | LmpProto
 
 
 allVehicles : List VehicleId
 allVehicles =
-    [ Kart125, GtCoupe, FormulaV8 ]
+    [ Kart125, RallyTurbo, GtCoupe, MuscleV8, FormulaV8, LmpProto ]
 
 
 vehicleName : VehicleId -> String
@@ -68,11 +76,20 @@ vehicleName vid =
         Kart125 ->
             "Kart 125"
 
+        RallyTurbo ->
+            "Rally Turbo"
+
         GtCoupe ->
             "GT Coupe"
 
+        MuscleV8 ->
+            "Muscle V8"
+
         FormulaV8 ->
             "Formula V8"
+
+        LmpProto ->
+            "LMP Proto"
 
 
 type PartId
@@ -216,11 +233,14 @@ type TrackId
     = SunsetSpeedway
     | ApexCircuit
     | CanyonClub
+    | MonzaTemple
+    | SuzukaEsses
+    | HarborStreet
 
 
 allTracks : List TrackId
 allTracks =
-    [ SunsetSpeedway, ApexCircuit, CanyonClub ]
+    [ SunsetSpeedway, ApexCircuit, CanyonClub, MonzaTemple, SuzukaEsses, HarborStreet ]
 
 
 trackName : TrackId -> String
@@ -234,6 +254,15 @@ trackName tid =
 
         CanyonClub ->
             "Canyon Hairpins"
+
+        MonzaTemple ->
+            "Monza Temple"
+
+        SuzukaEsses ->
+            "Suzuka Figure-S"
+
+        HarborStreet ->
+            "Harbor Street GP"
 
 
 type alias TrackSegment =
@@ -263,6 +292,15 @@ type alias SandTrap =
     }
 
 
+type SceneryItem
+    = Tribune { pos : Vec2, angle : Float, width : Float, awningColor : String }
+    | ParkingLot { pos : Vec2, angle : Float, rows : Int, cols : Int }
+    | FoodTruck { pos : Vec2, angle : Float, color : String, stripeColor : String }
+    | AdBanner { pos : Vec2, angle : Float, width : Float, bgColor : String, accentColor : String, label : String }
+    | PaddockTent { pos : Vec2, angle : Float, color : String }
+    | MarshalPost { pos : Vec2, angle : Float }
+
+
 type alias Track =
     { id : TrackId
     , name : String
@@ -282,6 +320,7 @@ type alias Track =
     , tireWalls : List { pos : Vec2, isRed : Bool }
     , grandstand : { pos : Vec2, angle : Float, width : Float }
     , pitBuilding : { pos : Vec2, angle : Float, width : Float }
+    , scenery : List SceneryItem
     }
 
 
@@ -302,10 +341,42 @@ neutralInput =
     }
 
 
+type Difficulty
+    = Easy
+    | Medium
+    | Hard
+
+
+allDifficulties : List Difficulty
+allDifficulties =
+    [ Easy, Medium, Hard ]
+
+
+difficultyName : Difficulty -> String
+difficultyName diff =
+    case diff of
+        Easy ->
+            "Easy"
+
+        Medium ->
+            "Medium"
+
+        Hard ->
+            "Hard"
+
+
+{-| Always race against 7 AI opponents (8 cars total on the grid).
+-}
+opponentCount : Int
+opponentCount =
+    7
+
+
 type alias AiProfile =
     { skill : Float
     , aggression : Float
     , lineOffset : Float
+    , difficulty : Difficulty
     }
 
 
@@ -410,7 +481,7 @@ type alias Model =
     , selectedVehicle : VehicleId
     , upgrades : Upgrades
     , totalLaps : Int
-    , aiCount : Int
+    , difficulty : Difficulty
     , track : Track
     , phase : RacePhase
     , raceTime : Float
@@ -436,7 +507,7 @@ type Msg
     | StepUpgrade PartId Int
     | ApplyUpgradePreset Upgrades
     | SetLaps Int
-    | SetAiCount Int
+    | SetDifficulty Difficulty
     | StartRace
     | RestartRace
     | BackToSetup

@@ -107,13 +107,22 @@ vehicleSummary : VehicleId -> String
 vehicleSummary vid =
     case vid of
         Kart125 ->
-            "Featherweight & razor-sharp. Rules tight hairpins; easily bumped by heavier cars."
+            "Featherweight & razor-sharp. Easiest to learn; rules tight hairpins."
+
+        RallyTurbo ->
+            "AWD gravel & curb specialist. Forgiving drifts and flies over grass & sand."
 
         GtCoupe ->
-            "Heavy, planted touring coupe. Progressive drift, strong torque, bullies in traffic."
+            "Heavy, planted touring coupe. Progressive RWD drift and strong mid-range pull."
+
+        MuscleV8 ->
+            "Brutal V8 torque & heavy chassis. Blistering straights, tail-happy in corners."
 
         FormulaV8 ->
             "High-downforce open-wheeler. Blistering speed & grip on asphalt; punished off-track."
+
+        LmpProto ->
+            "Endurance hyper-aero prototype. Highest top speed, carbon brakes & huge downforce."
 
 
 vehicleColors : VehicleId -> ( String, String )
@@ -122,11 +131,20 @@ vehicleColors vid =
         Kart125 ->
             ( "#f97316", "#fff7ed" )
 
+        RallyTurbo ->
+            ( "#2563eb", "#facc15" )
+
         GtCoupe ->
             ( "#ef4444", "#fde047" )
 
+        MuscleV8 ->
+            ( "#16a34a", "#0f172a" )
+
         FormulaV8 ->
             ( "#38bdf8", "#f8fafc" )
+
+        LmpProto ->
+            ( "#f8fafc", "#10b981" )
 
 
 {-| Base (Stock, all upgrades 0) physical characteristics for each of the 3 vehicles.
@@ -163,6 +181,35 @@ baseSpec vid =
             , restitution = 0.40
             }
 
+        RallyTurbo ->
+            { vehicleId = RallyTurbo
+            , name = "Rally Turbo"
+            , tagline = "AWD All-Surface Hatch"
+            , mass = 1.02
+            , inertia = 1.06
+            , engineForce = 236
+            , maxSpeed = 305
+            , reverseSpeed = 105
+            , brakeForce = 375
+            , lateralGrip = 378
+            , handbrakeGrip = 155
+            , tractionBuildRate = 1.50
+            , tractionRecovery = 2.75
+            , slideGripRatio = 0.62
+            , throttleOversteer = 0.19
+            , steerRate = 2.55
+            , speedSteerFactor = 0.42
+            , downforceGrip = 0.22
+            , aeroDrag = 0.00050
+            , curbStability = 0.94
+            , offTrackPenalty = 0.56
+            , length = 30
+            , width = 16.5
+            , hullOffset = 7.0
+            , hullRadius = 8.0
+            , restitution = 0.35
+            }
+
         GtCoupe ->
             { vehicleId = GtCoupe
             , name = "GT Coupe"
@@ -192,6 +239,35 @@ baseSpec vid =
             , restitution = 0.34
             }
 
+        MuscleV8 ->
+            { vehicleId = MuscleV8
+            , name = "Muscle V8"
+            , tagline = "Heavy Torque Bruiser"
+            , mass = 1.48
+            , inertia = 1.68
+            , engineForce = 286
+            , maxSpeed = 348
+            , reverseSpeed = 105
+            , brakeForce = 325
+            , lateralGrip = 308
+            , handbrakeGrip = 132
+            , tractionBuildRate = 2.25
+            , tractionRecovery = 1.80
+            , slideGripRatio = 0.42
+            , throttleOversteer = 0.34
+            , steerRate = 2.18
+            , speedSteerFactor = 0.48
+            , downforceGrip = 0.16
+            , aeroDrag = 0.00049
+            , curbStability = 0.82
+            , offTrackPenalty = 0.96
+            , length = 35
+            , width = 18
+            , hullOffset = 8.6
+            , hullRadius = 8.6
+            , restitution = 0.30
+            }
+
         FormulaV8 ->
             { vehicleId = FormulaV8
             , name = "Formula V8"
@@ -219,6 +295,35 @@ baseSpec vid =
             , hullOffset = 9.0
             , hullRadius = 8.4
             , restitution = 0.36
+            }
+
+        LmpProto ->
+            { vehicleId = LmpProto
+            , name = "LMP Proto"
+            , tagline = "Endurance Hyper-Aero"
+            , mass = 0.96
+            , inertia = 1.05
+            , engineForce = 285
+            , maxSpeed = 395
+            , reverseSpeed = 120
+            , brakeForce = 475
+            , lateralGrip = 372
+            , handbrakeGrip = 168
+            , tractionBuildRate = 1.70
+            , tractionRecovery = 2.35
+            , slideGripRatio = 0.48
+            , throttleOversteer = 0.21
+            , steerRate = 2.50
+            , speedSteerFactor = 0.38
+            , downforceGrip = 0.74
+            , aeroDrag = 0.00035
+            , curbStability = 0.78
+            , offTrackPenalty = 1.36
+            , length = 37
+            , width = 18.5
+            , hullOffset = 9.2
+            , hullRadius = 8.6
+            , restitution = 0.34
             }
 
 
@@ -289,10 +394,10 @@ statRatings spec =
         handlingScore =
             spec.steerRate * 115.0 + spec.curbStability * 85.0 - spec.mass * 42.0
     in
-    { topSpeed = norm 220 520 spec.maxSpeed
-    , accel = norm 160 440 accelRatio
-    , grip = norm 330 760 gripScore
-    , brakes = norm 300 660 spec.brakeForce
-    , handling = norm 235 425 handlingScore
+    { topSpeed = norm 220 555 spec.maxSpeed
+    , accel = norm 160 470 accelRatio
+    , grip = norm 310 830 gripScore
+    , brakes = norm 290 700 spec.brakeForce
+    , handling = norm 215 430 handlingScore
     , topSpeedKmh = round (spec.maxSpeed * 0.48)
     }

@@ -84,10 +84,13 @@ jobs:
           java --enable-native-access=ALL-UNNAMED --sun-misc-unsafe-memory-access=allow \
             -jar elm-lang/target/elm.jar make \
             src/Racing/Main.elm --project=elm.json --optimize -o public/index.html
-          # Inject responsive viewport meta for mobile touch controls and page title.
-          perl -0777 -pi -e '
+          # Inject responsive viewport meta, title, and inline src/app.css into <head>.
+          CSSFILE=src/app.css perl -0777 -pi -e '
             s#<meta charset="utf-8">#<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">#;
             s#<title>[^<]*</title>#<title>Elm Racing 2D</title>#;
+            open(my $f, "<", $ENV{CSSFILE}) or die "no app.css: $!";
+            local $/; my $css = <$f>; close($f);
+            s#</head>#"<style id=\"rc-app-css\">".$css."</style></head>"#e;
           ' public/index.html
           ls -la public
 

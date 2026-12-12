@@ -8,7 +8,7 @@ remains completely platform-independent.
 -}
 
 import Html exposing (Html, button, div, h1, h2, span, table, tbody, td, text, th, thead, tr)
-import Html.Attributes as Attr exposing (style)
+import Html.Attributes as Attr exposing (class, classList, style)
 import Html.Events as Events
 import Json.Decode as Decode
 import Racing.Game as Game
@@ -23,6 +23,7 @@ import Racing.Model
         , Particle
         , RacePhase(..)
         , SandTrap
+        , SceneryItem(..)
         , Screen(..)
         , SkidMark
         , Surface(..)
@@ -32,10 +33,13 @@ import Racing.Model
         , Upgrades
         , Vec2
         , VehicleId(..)
+        , allDifficulties
         , allParts
         , allTracks
         , allVehicles
+        , difficultyName
         , maxUpgradeLevel
+        , opponentCount
         , partDescription
         , partName
         , surfaceName
@@ -50,14 +54,7 @@ import Svg.Attributes as SAttr
 
 view : Model -> Html Msg
 view model =
-    div
-        [ style "min-height" "100vh"
-        , style "background" "#0b1120"
-        , style "color" "#e2e8f0"
-        , style "font-family" "'Segoe UI', system-ui, -apple-system, sans-serif"
-        , style "user-select" "none"
-        , style "box-sizing" "border-box"
-        ]
+    div [ class "rc-root" ]
         [ case model.screen of
             SetupScreen ->
                 viewSetup model
@@ -80,94 +77,28 @@ viewSetup model =
         ratings =
             Vehicle.statRatings spec
     in
-    div
-        [ style "max-width" "1240px"
-        , style "margin" "0 auto"
-        , style "padding" "20px 24px 32px"
-        ]
+    div [ class "rc-setup" ]
         [ -- Title banner
-          div
-            [ style "display" "flex"
-            , style "align-items" "center"
-            , style "justify-content" "space-between"
-            , style "flex-wrap" "wrap"
-            , style "gap" "12px"
-            , style "margin-bottom" "20px"
-            , style "border-bottom" "2px solid #1e293b"
-            , style "padding-bottom" "14px"
-            ]
+          div [ class "rc-setup-header" ]
             [ div []
-                [ div
-                    [ style "display" "flex"
-                    , style "align-items" "center"
-                    , style "gap" "12px"
+                [ div [ class "rc-title-row" ]
+                    [ span [ class "rc-mode-badge" ] [ text "SINGLE RACE" ]
+                    , h1 [ class "rc-title" ] [ text "ELM RACING 2D" ]
                     ]
-                    [ span
-                        [ style "background" "#ef4444"
-                        , style "color" "#fff"
-                        , style "font-weight" "900"
-                        , style "font-size" "11px"
-                        , style "letter-spacing" "1.4px"
-                        , style "padding" "3px 8px"
-                        , style "border-radius" "4px"
-                        ]
-                        [ text "SINGLE RACE" ]
-                    , h1
-                        [ style "margin" "0"
-                        , style "font-size" "26px"
-                        , style "font-weight" "900"
-                        , style "letter-spacing" "1.5px"
-                        , style "color" "#f8fafc"
-                        ]
-                        [ text "ELM RACING 2D" ]
-                    ]
-                , div
-                    [ style "font-size" "13px"
-                    , style "color" "#94a3b8"
-                    , style "margin-top" "4px"
-                    ]
+                , div [ class "rc-subtitle" ]
                     [ text "Retro top-down racer · Distinct surfaces (asphalt, curbs, grass, sand, bands) · Car & barrier physics" ]
                 ]
-            , button
-                [ Events.onClick StartRace
-                , style "background" "linear-gradient(135deg, #22c55e, #16a34a)"
-                , style "color" "#052e16"
-                , style "border" "none"
-                , style "border-radius" "8px"
-                , style "padding" "12px 28px"
-                , style "font-size" "16px"
-                , style "font-weight" "900"
-                , style "letter-spacing" "1px"
-                , style "cursor" "pointer"
-                , style "box-shadow" "0 4px 18px rgba(34,197,94,0.35)"
-                ]
+            , button [ Events.onClick StartRace, class "rc-start-btn" ]
                 [ text "START RACE ▶" ]
             ]
         , -- Main 3-column garage grid
-          div
-            [ style "display" "grid"
-            , style "grid-template-columns" "repeat(auto-fit, minmax(320px, 1fr))"
-            , style "gap" "18px"
-            , style "align-items" "start"
-            ]
+          div [ class "rc-garage-grid" ]
             [ viewTrackPanel model
             , viewVehiclePanel model spec ratings
             , viewUpgradePanel model
             ]
         , -- Bottom quick controls hint
-          div
-            [ style "margin-top" "18px"
-            , style "background" "#111c33"
-            , style "border" "1px solid #1e293b"
-            , style "border-radius" "8px"
-            , style "padding" "10px 16px"
-            , style "display" "flex"
-            , style "flex-wrap" "wrap"
-            , style "gap" "18px"
-            , style "justify-content" "center"
-            , style "font-size" "12px"
-            , style "color" "#94a3b8"
-            ]
+          div [ class "rc-controls-bar" ]
             [ keyHint "W / ↑" "Accelerate"
             , keyHint "S / ↓" "Brake / Reverse"
             , keyHint "A D / ← →" "Steer"
@@ -180,60 +111,27 @@ viewSetup model =
 
 keyHint : String -> String -> Html msg
 keyHint k label =
-    span [ style "display" "inline-flex", style "align-items" "center", style "gap" "6px" ]
-        [ span
-            [ style "background" "#1e293b"
-            , style "border" "1px solid #334155"
-            , style "border-radius" "4px"
-            , style "padding" "2px 6px"
-            , style "font-family" "monospace"
-            , style "font-weight" "700"
-            , style "color" "#f8fafc"
-            ]
-            [ text k ]
+    span [ class "rc-key-hint" ]
+        [ span [ class "rc-kbd" ] [ text k ]
         , text label
         ]
 
 
 panelBox : String -> List (Html Msg) -> Html Msg
 panelBox title children =
-    div
-        [ style "background" "#111c33"
-        , style "border" "1px solid #1e293b"
-        , style "border-radius" "12px"
-        , style "padding" "16px"
-        ]
-        (h2
-            [ style "margin" "0 0 12px 0"
-            , style "font-size" "13px"
-            , style "font-weight" "800"
-            , style "letter-spacing" "1.4px"
-            , style "text-transform" "uppercase"
-            , style "color" "#38bdf8"
-            ]
-            [ text title ]
-            :: children
-        )
+    div [ class "rc-panel" ]
+        (h2 [ class "rc-panel-title" ] [ text title ] :: children)
 
 
 viewTrackPanel : Model -> Html Msg
 viewTrackPanel model =
-    panelBox "1. Choose Track (3 Circuits)"
-        [ div [ style "display" "flex", style "flex-direction" "column", style "gap" "10px" ]
+    panelBox "1. Choose Track (6 Circuits)"
+        [ div [ class "rc-track-list" ]
             (List.map (viewTrackCard model.selectedTrack) allTracks)
-        , div
-            [ style "margin-top" "14px"
-            , style "padding-top" "12px"
-            , style "border-top" "1px solid #1e293b"
-            , style "display" "flex"
-            , style "justify-content" "space-between"
-            , style "gap" "10px"
-            , style "flex-wrap" "wrap"
-            ]
+        , div [ class "rc-race-options" ]
             [ div []
-                [ div [ style "font-size" "11px", style "color" "#94a3b8", style "margin-bottom" "6px", style "font-weight" "700" ]
-                    [ text "RACE LAPS" ]
-                , div [ style "display" "flex", style "gap" "6px" ]
+                [ div [ class "rc-option-label" ] [ text "RACE LAPS" ]
+                , div [ class "rc-pill-row" ]
                     (List.map
                         (\n ->
                             pillButton (model.totalLaps == n) (SetLaps n) (String.fromInt n)
@@ -242,14 +140,13 @@ viewTrackPanel model =
                     )
                 ]
             , div []
-                [ div [ style "font-size" "11px", style "color" "#94a3b8", style "margin-bottom" "6px", style "font-weight" "700" ]
-                    [ text "OPPONENTS" ]
-                , div [ style "display" "flex", style "gap" "6px" ]
+                [ div [ class "rc-option-label" ] [ text "AI DIFFICULTY" ]
+                , div [ class "rc-pill-row" ]
                     (List.map
-                        (\( n, lbl ) ->
-                            pillButton (model.aiCount == n) (SetAiCount n) lbl
+                        (\diff ->
+                            pillButton (model.difficulty == diff) (SetDifficulty diff) (difficultyName diff)
                         )
-                        [ ( 0, "Solo" ), ( 3, "3 AI" ), ( 5, "5 AI" ) ]
+                        allDifficulties
                     )
                 ]
             ]
@@ -265,67 +162,38 @@ viewTrackCard selected tid =
         isSelected =
             selected == tid
 
-        diffColor =
+        diffClass =
             case tid of
                 SunsetSpeedway ->
-                    "#22c55e"
+                    "rc-diff-badge is-fast"
 
                 ApexCircuit ->
-                    "#f59e0b"
+                    "rc-diff-badge is-balanced"
 
                 CanyonClub ->
-                    "#ef4444"
+                    "rc-diff-badge is-technical"
+
+                MonzaTemple ->
+                    "rc-diff-badge is-gp-fast"
+
+                SuzukaEsses ->
+                    "rc-diff-badge is-gp-tech"
+
+                HarborStreet ->
+                    "rc-diff-badge is-street"
     in
     div
         [ Events.onClick (SelectTrack tid)
-        , style "display" "flex"
-        , style "align-items" "center"
-        , style "gap" "12px"
-        , style "padding" "10px"
-        , style "border-radius" "8px"
-        , style "cursor" "pointer"
-        , style "background"
-            (if isSelected then
-                "#1e293b"
-
-             else
-                "#0f172a"
-            )
-        , style "border"
-            (if isSelected then
-                "2px solid #38bdf8"
-
-             else
-                "1px solid #1e293b"
-            )
+        , classList [ ( "rc-track-card", True ), ( "is-selected", isSelected ) ]
         ]
-        [ div
-            [ style "width" "112px"
-            , style "height" "78px"
-            , style "flex-shrink" "0"
-            , style "background" "#1b361a"
-            , style "border-radius" "6px"
-            , style "overflow" "hidden"
-            , style "border" "1px solid #334155"
-            ]
-            [ viewTrackPreviewSvg tr ]
-        , div [ style "flex" "1", style "min-width" "0" ]
-            [ div [ style "display" "flex", style "align-items" "center", style "justify-content" "space-between", style "gap" "6px" ]
-                [ span [ style "font-weight" "800", style "font-size" "14px", style "color" "#f8fafc" ]
-                    [ text tr.name ]
-                , span
-                    [ style "font-size" "10px"
-                    , style "font-weight" "800"
-                    , style "padding" "2px 6px"
-                    , style "border-radius" "4px"
-                    , style "background" diffColor
-                    , style "color" "#090d16"
-                    ]
-                    [ text tr.difficulty ]
+        [ div [ class "rc-track-preview" ] [ viewTrackPreviewSvg tr ]
+        , div [ class "rc-track-meta" ]
+            [ div [ class "rc-track-header" ]
+                [ span [ class "rc-track-name" ] [ text tr.name ]
+                , span [ class diffClass ] [ text tr.difficulty ]
                 ]
-            , div [ style "font-size" "11px", style "color" "#94a3b8", style "margin-top" "4px", style "line-height" "1.35" ]
-                [ text tr.subtitle ]
-            , div [ style "font-size" "10px", style "color" "#64748b", style "margin-top" "5px", style "font-family" "monospace" ]
+            , div [ class "rc-track-desc" ] [ text tr.subtitle ]
+            , div [ class "rc-track-specs" ]
                 [ text ("Length " ++ String.fromInt (round (tr.totalLength / 10)) ++ "m · Asphalt, Curbs, Grass, Sand") ]
             ]
         ]
@@ -406,30 +274,25 @@ viewTrackPreviewSvg tr =
 
 viewVehiclePanel : Model -> Racing.Model.VehicleSpec -> Vehicle.StatRatings -> Html Msg
 viewVehiclePanel model spec ratings =
-    panelBox "2. Choose Vehicle (3 Classes)"
-        [ div [ style "display" "flex", style "flex-direction" "column", style "gap" "8px" ]
+    panelBox "2. Choose Vehicle (6 Classes)"
+        [ div [ class "rc-vehicle-grid" ]
             (List.map (viewVehicleCard model.selectedVehicle) allVehicles)
-        , div
-            [ style "margin-top" "14px"
-            , style "padding-top" "12px"
-            , style "border-top" "1px solid #1e293b"
+        , div [ class "rc-vehicle-summary" ]
+            [ span [ class "rc-vehicle-summary-name" ]
+                [ text (vehicleName model.selectedVehicle ++ ":") ]
+            , text (Vehicle.vehicleSummary model.selectedVehicle)
             ]
-            [ div
-                [ style "display" "flex"
-                , style "justify-content" "space-between"
-                , style "align-items" "baseline"
-                , style "margin-bottom" "8px"
-                ]
-                [ span [ style "font-size" "11px", style "font-weight" "800", style "color" "#94a3b8", style "letter-spacing" "0.8px" ]
-                    [ text "EFFECTIVE SPECS (WITH UPGRADES)" ]
-                , span [ style "font-family" "monospace", style "font-size" "12px", style "color" "#fde047", style "font-weight" "700" ]
+        , div [ class "rc-specs-box" ]
+            [ div [ class "rc-specs-header" ]
+                [ span [ class "rc-specs-title" ] [ text "EFFECTIVE SPECS (WITH UPGRADES)" ]
+                , span [ class "rc-specs-numbers" ]
                     [ text (String.fromInt ratings.topSpeedKmh ++ " km/h · " ++ String.fromInt (round (spec.mass * 500)) ++ " kg") ]
                 ]
-            , statBar "Top Speed" ratings.topSpeed "#ef4444"
-            , statBar "Acceleration" ratings.accel "#f97316"
-            , statBar "Corner Grip" ratings.grip "#22c55e"
-            , statBar "Braking" ratings.brakes "#38bdf8"
-            , statBar "Handling" ratings.handling "#a855f7"
+            , statBar "Top Speed" ratings.topSpeed "is-speed"
+            , statBar "Acceleration" ratings.accel "is-accel"
+            , statBar "Corner Grip" ratings.grip "is-grip"
+            , statBar "Braking" ratings.brakes "is-brakes"
+            , statBar "Handling" ratings.handling "is-handling"
             ]
         ]
 
@@ -448,81 +311,32 @@ viewVehicleCard selected vid =
     in
     div
         [ Events.onClick (SelectVehicle vid)
-        , style "display" "flex"
-        , style "align-items" "center"
-        , style "gap" "12px"
-        , style "padding" "10px"
-        , style "border-radius" "8px"
-        , style "cursor" "pointer"
-        , style "background"
-            (if isSelected then
-                "#1e293b"
-
-             else
-                "#0f172a"
-            )
-        , style "border"
-            (if isSelected then
-                "2px solid #38bdf8"
-
-             else
-                "1px solid #1e293b"
-            )
+        , classList [ ( "rc-vehicle-card", True ), ( "is-selected", isSelected ) ]
         ]
-        [ div
-            [ style "width" "84px"
-            , style "height" "56px"
-            , style "flex-shrink" "0"
-            , style "background" "#1b2434"
-            , style "border-radius" "8px"
-            , style "display" "flex"
-            , style "align-items" "center"
-            , style "justify-content" "center"
-            , style "border" "1px solid #334155"
-            ]
-            [ Svg.svg [ SAttr.viewBox "-26 -16 52 32", SAttr.width "78", SAttr.height "48" ]
+        [ div [ class "rc-vehicle-thumb" ]
+            [ Svg.svg [ SAttr.viewBox "-26 -16 52 32", SAttr.width "78", SAttr.height "44" ]
                 [ renderCarChassis vid col acc
                 , renderCarFrontWheels vid 0
                 ]
             ]
-        , div [ style "flex" "1" ]
-            [ div [ style "display" "flex", style "justify-content" "space-between", style "align-items" "center" ]
-                [ span [ style "font-weight" "800", style "font-size" "14px", style "color" "#f8fafc" ]
-                    [ text (vehicleName vid) ]
-                , span [ style "font-size" "11px", style "color" "#94a3b8" ]
-                    [ text base.tagline ]
-                ]
-            , div [ style "font-size" "11px", style "color" "#94a3b8", style "margin-top" "3px", style "line-height" "1.35" ]
-                [ text (Vehicle.vehicleSummary vid) ]
+        , div []
+            [ div [ class "rc-vehicle-name" ] [ text (vehicleName vid) ]
+            , div [ class "rc-vehicle-tagline" ] [ text base.tagline ]
             ]
         ]
 
 
 statBar : String -> Int -> String -> Html msg
-statBar label value color =
-    div [ style "margin-bottom" "7px" ]
-        [ div
-            [ style "display" "flex"
-            , style "justify-content" "space-between"
-            , style "font-size" "11px"
-            , style "margin-bottom" "3px"
+statBar label value barClass =
+    div [ class "rc-stat-row" ]
+        [ div [ class "rc-stat-labels" ]
+            [ span [ class "rc-stat-name" ] [ text label ]
+            , span [ class "rc-stat-val" ] [ text (String.fromInt value) ]
             ]
-            [ span [ style "color" "#cbd5e1" ] [ text label ]
-            , span [ style "font-family" "monospace", style "color" "#f8fafc", style "font-weight" "700" ]
-                [ text (String.fromInt value) ]
-            ]
-        , div
-            [ style "height" "7px"
-            , style "background" "#0f172a"
-            , style "border-radius" "4px"
-            , style "overflow" "hidden"
-            , style "border" "1px solid #1e293b"
-            ]
+        , div [ class "rc-stat-track" ]
             [ div
-                [ style "height" "100%"
+                [ class ("rc-stat-fill " ++ barClass)
                 , style "width" (String.fromInt (clamp 0 100 value) ++ "%")
-                , style "background" color
-                , style "transition" "width 0.15s ease"
                 ]
                 []
             ]
@@ -539,27 +353,17 @@ viewUpgradePanel model =
                 + model.upgrades.aero
     in
     panelBox ("3. Upgrades (4 Parts × 5 Levels · " ++ String.fromInt totalLvls ++ "/20)")
-        [ div [ style "display" "flex", style "gap" "6px", style "flex-wrap" "wrap", style "margin-bottom" "12px" ]
+        [ div [ class "rc-presets-row" ]
             (List.map
                 (\( lbl, preset ) ->
                     pillButton (model.upgrades == preset) (ApplyUpgradePreset preset) lbl
                 )
                 Vehicle.upgradePresets
             )
-        , div [ style "display" "flex", style "flex-direction" "column", style "gap" "10px" ]
+        , div [ class "rc-parts-list" ]
             (List.map (viewPartRow model.upgrades) allParts)
-        , div
-            [ style "margin-top" "14px"
-            , style "padding" "10px"
-            , style "background" "#0f172a"
-            , style "border" "1px solid #1e293b"
-            , style "border-radius" "8px"
-            , style "font-size" "11px"
-            , style "color" "#94a3b8"
-            , style "line-height" "1.45"
-            ]
-            [ div [ style "font-weight" "800", style "color" "#e2e8f0", style "margin-bottom" "4px" ]
-                [ text "SURFACE PHYSICS QUICK GUIDE" ]
+        , div [ class "rc-guide-box" ]
+            [ div [ class "rc-guide-title" ] [ text "SURFACE PHYSICS QUICK GUIDE" ]
             , div [] [ text "• Asphalt: full grip, fastest braking & cornering" ]
             , div [] [ text "• Red/White Curbs: slight grip drop + rumble" ]
             , div [] [ text "• Grass: slippery & drags speed down" ]
@@ -576,62 +380,28 @@ viewPartRow upgrades part =
         lvl =
             Vehicle.getUpgradeLevel part upgrades
     in
-    div
-        [ style "background" "#0f172a"
-        , style "border" "1px solid #1e293b"
-        , style "border-radius" "8px"
-        , style "padding" "10px 12px"
-        ]
-        [ div
-            [ style "display" "flex"
-            , style "justify-content" "space-between"
-            , style "align-items" "center"
-            , style "margin-bottom" "6px"
-            ]
+    div [ class "rc-part-card" ]
+        [ div [ class "rc-part-header" ]
             [ div []
-                [ span [ style "font-weight" "800", style "font-size" "13px", style "color" "#f8fafc" ]
-                    [ text (partName part) ]
-                , span [ style "font-size" "11px", style "color" "#64748b", style "margin-left" "8px" ]
-                    [ text (partDescription part) ]
+                [ span [ class "rc-part-name" ] [ text (partName part) ]
+                , span [ class "rc-part-desc" ] [ text (partDescription part) ]
                 ]
-            , span
-                [ style "font-family" "monospace"
-                , style "font-size" "11px"
-                , style "font-weight" "800"
-                , style "color"
-                    (if lvl == maxUpgradeLevel then
-                        "#fde047"
-
-                     else
-                        "#38bdf8"
-                    )
-                ]
+            , span [ classList [ ( "rc-part-tier", True ), ( "is-max", lvl == maxUpgradeLevel ) ] ]
                 [ text (Vehicle.partTierLabel lvl) ]
             ]
-        , div [ style "display" "flex", style "align-items" "center", style "gap" "6px" ]
+        , div [ class "rc-part-controls" ]
             [ stepButton "-" (lvl > 0) (StepUpgrade part -1)
-            , div [ style "display" "flex", style "flex" "1", style "gap" "4px" ]
+            , div [ class "rc-pips" ]
                 (List.range 1 maxUpgradeLevel
                     |> List.map
                         (\tier ->
                             div
                                 [ Events.onClick (SetUpgrade part tier)
-                                , style "flex" "1"
-                                , style "height" "16px"
-                                , style "border-radius" "3px"
-                                , style "cursor" "pointer"
-                                , style "background"
-                                    (if tier <= lvl then
-                                        if tier == maxUpgradeLevel then
-                                            "#eab308"
-
-                                        else
-                                            "#22c55e"
-
-                                     else
-                                        "#1e293b"
-                                    )
-                                , style "border" "1px solid #334155"
+                                , classList
+                                    [ ( "rc-pip", True )
+                                    , ( "is-filled", tier <= lvl && tier < maxUpgradeLevel )
+                                    , ( "is-max", tier <= lvl && tier == maxUpgradeLevel )
+                                    ]
                                 ]
                                 []
                         )
@@ -646,32 +416,7 @@ stepButton label enabled msg =
     button
         [ Events.onClick msg
         , Attr.disabled (not enabled)
-        , style "width" "26px"
-        , style "height" "24px"
-        , style "border-radius" "5px"
-        , style "border" "1px solid #334155"
-        , style "background"
-            (if enabled then
-                "#1e293b"
-
-             else
-                "#0b1120"
-            )
-        , style "color"
-            (if enabled then
-                "#f8fafc"
-
-             else
-                "#475569"
-            )
-        , style "font-weight" "900"
-        , style "cursor"
-            (if enabled then
-                "pointer"
-
-             else
-                "default"
-            )
+        , class "rc-step-btn"
         ]
         [ text label ]
 
@@ -680,32 +425,7 @@ pillButton : Bool -> Msg -> String -> Html Msg
 pillButton active msg label =
     button
         [ Events.onClick msg
-        , style "padding" "5px 10px"
-        , style "border-radius" "6px"
-        , style "font-size" "11px"
-        , style "font-weight" "700"
-        , style "cursor" "pointer"
-        , style "border"
-            (if active then
-                "1px solid #38bdf8"
-
-             else
-                "1px solid #334155"
-            )
-        , style "background"
-            (if active then
-                "#0284c7"
-
-             else
-                "#0f172a"
-            )
-        , style "color"
-            (if active then
-                "#ffffff"
-
-             else
-                "#cbd5e1"
-            )
+        , classList [ ( "rc-pill-btn", True ), ( "is-active", active ) ]
         ]
         [ text label ]
 
@@ -726,20 +446,9 @@ viewRace model =
         totalCars =
             List.length model.cars
     in
-    div
-        [ style "display" "flex"
-        , style "flex-direction" "column"
-        , style "height" "100vh"
-        , style "overflow" "hidden"
-        , style "background" "#090f1a"
-        ]
+    div [ class "rc-race-screen" ]
         [ viewHudBar model player posRank totalCars
-        , div
-            [ style "position" "relative"
-            , style "flex" "1"
-            , style "overflow" "hidden"
-            , style "background" "#1b361a"
-            ]
+        , div [ class "rc-stage" ]
             [ viewTrackViewport model
             , viewMinimapOverlay model
             , viewPhaseOverlay model
@@ -779,73 +488,72 @@ viewHudBar model maybePlayer rank totalCars =
             -- Quantize to 5% buckets so Lazy.lazy3 skips HUD updates when steady
             (round ((1.0 - clamp 0.0 1.0 tireLoad) * 20.0)) * 5
 
-        ( gripLabel, gripColor ) =
+        ( gripLabel, gripTone ) =
             if tireLoad > 0.54 || slip > 0.48 then
-                ( "SLIP " ++ String.fromInt gripPct ++ "%", "#ef4444" )
+                ( "SLIP " ++ String.fromInt gripPct ++ "%", "is-red" )
 
             else if tireLoad > 0.28 then
-                ( String.fromInt gripPct ++ "%", "#f59e0b" )
+                ( String.fromInt gripPct ++ "%", "is-amber" )
 
             else
-                ( String.fromInt gripPct ++ "%", "#22c55e" )
+                ( String.fromInt gripPct ++ "%", "is-green" )
 
-        ( surfBg, surfFg ) =
+        fpsTone =
+            if model.fps >= 54 then
+                "is-green"
+
+            else if model.fps >= 40 then
+                "is-amber"
+
+            else
+                "is-red"
+
+        surfTone =
             case surf of
                 Asphalt ->
-                    ( "#334155", "#f8fafc" )
+                    "is-asphalt"
 
                 Curb ->
-                    ( "#dc2626", "#ffffff" )
+                    "is-curb"
 
                 Grass ->
-                    ( "#15803d", "#dcfce7" )
+                    "is-grass"
 
                 Sand ->
-                    ( "#ca8a04", "#fef9c3" )
+                    "is-sand"
 
                 Barrier ->
-                    ( "#991b1b", "#fee2e2" )
+                    "is-barrier"
+
+        surfLabel =
+            surfaceName surf
+                ++ (if slip > 0.55 then
+                        " · DRIFT"
+
+                    else
+                        ""
+                   )
     in
-    div
-        [ style "display" "flex"
-        , style "align-items" "center"
-        , style "justify-content" "space-between"
-        , style "flex-wrap" "wrap"
-        , style "gap" "10px"
-        , style "padding" "8px 14px"
-        , style "background" "#0f172a"
-        , style "border-bottom" "2px solid #1e293b"
-        ]
-        [ -- Telemetry left (each badge lazy-cached so unchanged DOM nodes skip style updates)
-          div [ style "display" "flex", style "align-items" "center", style "gap" "14px", style "flex-wrap" "wrap" ]
-            [ Lazy.lazy3 hudBadge "POS" ("P" ++ String.fromInt rank ++ "/" ++ String.fromInt totalCars) "#fde047"
-            , Lazy.lazy3 hudBadge "LAP" (String.fromInt lapNum ++ "/" ++ String.fromInt model.totalLaps) "#38bdf8"
-            , Lazy.lazy3 hudBadge "TIME" (Game.formatTime curTime) "#f8fafc"
-            , Lazy.lazy3 hudBadge "BEST" (Maybe.map Game.formatTime bestTime |> Maybe.withDefault "--:--.--") "#22c55e"
-            , Lazy.lazy3 hudBadge "SPEED" (String.fromInt speedKmh ++ " km/h") "#f97316"
-            , Lazy.lazy3 hudBadge "GRIP" gripLabel gripColor
-            , Lazy.lazy3 hudBadge
-                "FPS"
-                (String.fromInt model.fps)
-                (if model.fps >= 54 then
-                    "#22c55e"
-
-                 else if model.fps >= 40 then
-                    "#f59e0b"
-
-                 else
-                    "#ef4444"
-                )
-            , Lazy.lazy3 viewSurfacePill surfBg surfFg (surfaceName surf ++ (if slip > 0.55 then " · DRIFT" else ""))
+    div [ class "rc-hud" ]
+        [ -- Telemetry left (each badge lazy-cached so unchanged DOM nodes skip updates)
+          div [ class "rc-hud-telemetry" ]
+            [ Lazy.lazy3 hudBadge "POS" ("P" ++ String.fromInt rank ++ "/" ++ String.fromInt totalCars) "is-yellow"
+            , Lazy.lazy3 hudBadge "LAP" (String.fromInt lapNum ++ "/" ++ String.fromInt model.totalLaps) "is-blue"
+            , Lazy.lazy3 hudBadge "TIME" (Game.formatTime curTime) "is-white"
+            , Lazy.lazy3 hudBadge "BEST" (Maybe.map Game.formatTime bestTime |> Maybe.withDefault "--:--.--") "is-green"
+            , Lazy.lazy3 hudBadge "SPEED" (String.fromInt speedKmh ++ " km/h") "is-orange"
+            , Lazy.lazy3 hudBadge "GRIP" gripLabel gripTone
+            , Lazy.lazy3 hudBadge "FPS" (String.fromInt model.fps) fpsTone
+            , Lazy.lazy2 viewSurfacePill surfTone surfLabel
             ]
-        , -- Buttons right (cached via Lazy so static button styles are not re-applied every frame)
+        , -- Buttons right (cached via Lazy)
           Lazy.lazy2 viewHudButtons model.cameraMode model.showTouchControls
         ]
 
 
 viewHudButtons : CameraMode -> Bool -> Html Msg
 viewHudButtons camMode showTouch =
-    div [ style "display" "flex", style "align-items" "center", style "gap" "6px" ]
+    div [ class "rc-hud-actions" ]
         [ hudActionBtn
             (case camMode of
                 FollowCam ->
@@ -870,42 +578,22 @@ viewHudButtons camMode showTouch =
 
 
 hudBadge : String -> String -> String -> Html msg
-hudBadge label val color =
-    div [ style "display" "flex", style "flex-direction" "column", style "line-height" "1.1" ]
-        [ span [ style "font-size" "9px", style "font-weight" "800", style "color" "#64748b", style "letter-spacing" "0.9px" ]
-            [ text label ]
-        , span [ style "font-family" "monospace", style "font-size" "15px", style "font-weight" "900", style "color" color ]
-            [ text val ]
+hudBadge label val toneClass =
+    div [ class "rc-hud-badge" ]
+        [ span [ class "rc-hud-label" ] [ text label ]
+        , span [ class ("rc-hud-val " ++ toneClass) ] [ text val ]
         ]
 
 
-viewSurfacePill : String -> String -> String -> Html msg
-viewSurfacePill bg fg label =
-    span
-        [ style "padding" "4px 9px"
-        , style "border-radius" "5px"
-        , style "font-family" "monospace"
-        , style "font-size" "11px"
-        , style "font-weight" "900"
-        , style "background" bg
-        , style "color" fg
-        ]
+viewSurfacePill : String -> String -> Html msg
+viewSurfacePill toneClass label =
+    span [ class ("rc-surface-pill " ++ toneClass) ]
         [ text label ]
 
 
 hudActionBtn : String -> Msg -> Html Msg
 hudActionBtn label msg =
-    button
-        [ Events.onClick msg
-        , style "background" "#1e293b"
-        , style "color" "#e2e8f0"
-        , style "border" "1px solid #334155"
-        , style "border-radius" "6px"
-        , style "padding" "5px 9px"
-        , style "font-size" "11px"
-        , style "font-weight" "700"
-        , style "cursor" "pointer"
-        ]
+    button [ Events.onClick msg, class "rc-hud-btn" ]
         [ text label ]
 
 
@@ -978,27 +666,12 @@ viewTrackViewport model =
                 hasFx =
                     not (List.isEmpty model.skidMarks) || not (List.isEmpty model.particles)
             in
-            div
-                [ style "position" "relative"
-                , style "width" "100%"
-                , style "height" "100%"
-                , style "overflow" "hidden"
-                , style "background" "#224620"
-                ]
+            div [ class "rc-follow-stage" ]
                 [ -- Centered anchor (0,0) = exact center of viewport at any window size
-                  div
-                    [ style "position" "absolute"
-                    , style "left" "50%"
-                    , style "top" "50%"
-                    , style "width" "0"
-                    , style "height" "0"
-                    ]
+                  div [ class "rc-cam-anchor" ]
                     [ -- Layer 1: GPU-composited static track layer (zero SVG repaints on camera move!)
                       div
-                        [ style "position" "absolute"
-                        , style "left" "0"
-                        , style "top" "0"
-                        , style "will-change" "transform"
+                        [ class "rc-gpu-layer"
                         , style "transform" ("translate3d(" ++ num2 tx ++ "px," ++ num2 ty ++ "px,0)")
                         ]
                         [ Lazy.lazy renderStaticTrackLayer tr ]
@@ -1026,16 +699,12 @@ viewTrackViewport model =
                         text ""
 
                     -- Layer 3: Individual GPU-composited car sprites (80x80 at exact 1.6x scale)
-                    , div [ style "position" "absolute", style "left" "0", style "top" "0", style "pointer-events" "none" ]
+                    , div [ class "rc-cars-layer" ]
                         (List.map (renderFollowCar model.cameraPos) orderedCars)
 
                     -- Layer 4: GPU-composited overhead Start/Finish Gantry (cars race underneath!)
                     , div
-                        [ style "position" "absolute"
-                        , style "left" "0"
-                        , style "top" "0"
-                        , style "pointer-events" "none"
-                        , style "will-change" "transform"
+                        [ class "rc-gpu-layer is-gantry"
                         , style "transform" ("translate3d(" ++ num2 tx ++ "px," ++ num2 ty ++ "px,0)")
                         ]
                         [ Lazy.lazy2 renderStartGantryLayer tr gantryState ]
@@ -1146,32 +815,16 @@ renderFollowCar camPos car =
             round (car.steerAngle * 60.0 / pi) * 3
     in
     div
-        [ style "position" "absolute"
-        , style "left" "0"
-        , style "top" "0"
-        , style "width" "80px"
-        , style "height" "80px"
-        , style "will-change" "transform"
+        [ class "rc-car-slot"
         , style "transform" ("translate3d(" ++ num2 sx ++ "px," ++ num2 sy ++ "px,0)")
         ]
         [ div
-            [ style "width" "80px"
-            , style "height" "80px"
+            [ class "rc-car-rotator"
             , style "transform" ("rotate(" ++ num2 deg ++ "deg)")
             ]
             [ Lazy.lazy6 renderCarSpriteSvg car.vehicleId car.color car.accentColor wheelDegInt car.braking car.throttling ]
         , if car.driver == Human then
-            div
-                [ style "position" "absolute"
-                , style "left" "34px"
-                , style "top" "2px"
-                , style "width" "0"
-                , style "height" "0"
-                , style "border-left" "6px solid transparent"
-                , style "border-right" "6px solid transparent"
-                , style "border-top" "9px solid #fde047"
-                ]
-                []
+            div [ class "rc-player-arrow" ] []
 
           else
             text ""
@@ -1199,7 +852,7 @@ renderStaticTrack tr =
             trackCenterlinePath tr
 
         gridSlots =
-            Track.startingGrid tr 6
+            Track.startingGrid tr (1 + opponentCount)
     in
     Svg.g []
         [ -- Organic retro grass textures (no artificial stripes)
@@ -1436,9 +1089,10 @@ renderStaticTrack tr =
         , Svg.g [] (List.map renderGridBox gridSlots)
         , renderStartFinish tr
 
-        -- 9. Trackside Grandstand, Pit Complex & Retro Trees
-        , renderGrandstand tr.grandstand
+        -- 9. Trackside Grandstand, Pit Complex, Venue Scenery (Tribunes, Parkings, Food Trucks, Banners, Tents) & Retro Trees
+        , renderGrandstandWithColor "#dc2626" tr.grandstand
         , renderPitBuilding tr.pitBuilding
+        , Svg.g [] (List.map renderSceneryItem tr.scenery)
         , Svg.g [] (List.map renderTree tr.decorTrees)
         ]
 
@@ -1842,8 +1496,8 @@ renderStartGantry tr gantryState =
         ]
 
 
-renderGrandstand : { pos : Vec2, angle : Float, width : Float } -> Svg msg
-renderGrandstand gs =
+renderGrandstandWithColor : String -> { pos : Vec2, angle : Float, width : Float } -> Svg msg
+renderGrandstandWithColor awningColor gs =
     let
         deg =
             gs.angle * 180.0 / pi
@@ -1851,26 +1505,32 @@ renderGrandstand gs =
         hw =
             gs.width * 0.5
 
-        spectatorRow yOff cols =
-            cols
-                |> List.indexedMap
-                    (\i col ->
+        colCount =
+            max 5 (floor ((gs.width - 24.0) / 16.0))
+
+        palette =
+            [ "#ef4444", "#38bdf8", "#fde047", "#f8fafc", "#22c55e", "#f97316", "#a855f7", "#ec4899" ]
+
+        colorAt k =
+            palette
+                |> List.drop (modBy (List.length palette) k)
+                |> List.head
+                |> Maybe.withDefault "#f8fafc"
+
+        spectatorRow yOff seed =
+            List.range 0 (colCount - 1)
+                |> List.map
+                    (\i ->
                         Svg.rect
-                            [ SAttr.x (num (-hw + 14.0 + toFloat i * 16.0))
+                            [ SAttr.x (num (-hw + 12.0 + toFloat i * 16.0))
                             , SAttr.y (num yOff)
                             , SAttr.width "10"
                             , SAttr.height "5"
                             , SAttr.rx "1.5"
-                            , SAttr.fill col
+                            , SAttr.fill (colorAt (i * 3 + seed))
                             ]
                             []
                     )
-
-        crowd1 =
-            [ "#ef4444", "#38bdf8", "#fde047", "#f8fafc", "#22c55e", "#f97316", "#a855f7", "#ef4444", "#38bdf8", "#fde047" ]
-
-        crowd2 =
-            [ "#f8fafc", "#f97316", "#22c55e", "#ef4444", "#38bdf8", "#fde047", "#ec4899", "#f8fafc", "#22c55e", "#f97316" ]
     in
     Svg.g
         [ SAttr.transform ("translate(" ++ num gs.pos.x ++ "," ++ num gs.pos.y ++ ") rotate(" ++ num deg ++ ")") ]
@@ -1883,14 +1543,228 @@ renderGrandstand gs =
          , Svg.rect [ SAttr.x (num (-hw + 5)), SAttr.y "-5", SAttr.width (num (gs.width - 10)), SAttr.height "10", SAttr.fill "#64748b" ] []
          , Svg.rect [ SAttr.x (num (-hw + 5)), SAttr.y "7", SAttr.width (num (gs.width - 10)), SAttr.height "10", SAttr.fill "#475569" ] []
          ]
-            ++ spectatorRow -14.5 crowd1
-            ++ spectatorRow -2.5 crowd2
-            ++ spectatorRow 9.5 (List.reverse crowd1)
+            ++ spectatorRow -14.5 1
+            ++ spectatorRow -2.5 4
+            ++ spectatorRow 9.5 6
             ++ [ -- Partial retro awning canopy along back edge
-                 Svg.rect [ SAttr.x (num (-hw + 2)), SAttr.y "-22", SAttr.width (num (gs.width - 4)), SAttr.height "8", SAttr.rx "2", SAttr.fill "#dc2626", SAttr.opacity "0.9" ] []
+                 Svg.rect [ SAttr.x (num (-hw + 2)), SAttr.y "-22", SAttr.width (num (gs.width - 4)), SAttr.height "8", SAttr.rx "2", SAttr.fill awningColor, SAttr.opacity "0.92" ] []
                , Svg.line [ SAttr.x1 (num (-hw + 4)), SAttr.y1 "-18", SAttr.x2 (num (hw - 4)), SAttr.y2 "-18", SAttr.stroke "#f8fafc", SAttr.strokeWidth "2", SAttr.strokeDasharray "14 14" ] []
                ]
         )
+
+
+renderSceneryItem : SceneryItem -> Svg msg
+renderSceneryItem item =
+    case item of
+        Tribune t ->
+            renderGrandstandWithColor t.awningColor { pos = t.pos, angle = t.angle, width = t.width }
+
+        ParkingLot p ->
+            renderParkingLot p
+
+        FoodTruck f ->
+            renderFoodTruck f
+
+        AdBanner b ->
+            renderAdBanner b
+
+        PaddockTent t ->
+            renderPaddockTent t
+
+        MarshalPost m ->
+            renderMarshalPost m
+
+
+renderParkingLot : { pos : Vec2, angle : Float, rows : Int, cols : Int } -> Svg msg
+renderParkingLot p =
+    let
+        deg =
+            p.angle * 180.0 / pi
+
+        bayW =
+            16.0
+
+        bayH =
+            22.0
+
+        aisleH =
+            16.0
+
+        lotW =
+            toFloat p.cols * bayW + 14.0
+
+        lotH =
+            toFloat p.rows * bayH + aisleH + 10.0
+
+        hw =
+            lotW * 0.5
+
+        hh =
+            lotH * 0.5
+
+        carColors =
+            [ "#64748b", "#3b82f6", "#e2e8f0", "#ef4444", "#22c55e", "#f59e0b", "#475569", "#a855f7", "#cbd5e1" ]
+
+        colorAt idx =
+            carColors
+                |> List.drop (modBy (List.length carColors) idx)
+                |> List.head
+                |> Maybe.withDefault "#94a3b8"
+
+        bayLine row col =
+            let
+                x =
+                    -hw + 7.0 + toFloat col * bayW
+
+                y0 =
+                    if row == 0 then
+                        -hh + 4.0
+
+                    else
+                        hh - 4.0 - bayH
+            in
+            Svg.line
+                [ SAttr.x1 (num x)
+                , SAttr.y1 (num y0)
+                , SAttr.x2 (num x)
+                , SAttr.y2 (num (y0 + bayH))
+                , SAttr.stroke "#cbd5e1"
+                , SAttr.strokeWidth "1"
+                , SAttr.opacity "0.55"
+                ]
+                []
+
+        parkedCar row col =
+            let
+                seed =
+                    row * 13 + col * 7
+            in
+            -- Leave a couple realistic empty spots
+            if modBy 5 seed == 0 then
+                Svg.g [] []
+
+            else
+                let
+                    cx =
+                        -hw + 7.0 + (toFloat col + 0.5) * bayW
+
+                    cy =
+                        if row == 0 then
+                            -hh + 4.0 + bayH * 0.5
+
+                        else
+                            hh - 4.0 - bayH * 0.5
+
+                    colr =
+                        colorAt seed
+                in
+                Svg.g [ SAttr.transform ("translate(" ++ num cx ++ "," ++ num cy ++ ")") ]
+                    [ Svg.rect [ SAttr.x "-4.8", SAttr.y "-8.0", SAttr.width "9.6", SAttr.height "16.0", SAttr.rx "2.4", SAttr.fill colr, SAttr.stroke "#0f172a", SAttr.strokeWidth "0.8" ] []
+                    , Svg.rect [ SAttr.x "-3.6", SAttr.y "-4.2", SAttr.width "7.2", SAttr.height "7.5", SAttr.rx "1.2", SAttr.fill "#1e293b" ] []
+                    , Svg.rect [ SAttr.x "-2.8", SAttr.y "-2.4", SAttr.width "5.6", SAttr.height "4.2", SAttr.rx "0.8", SAttr.fill colr ] []
+                    ]
+
+        allBayLines =
+            List.range 0 (p.rows - 1)
+                |> List.concatMap (\r -> List.range 0 p.cols |> List.map (bayLine r))
+
+        allParkedCars =
+            List.range 0 (p.rows - 1)
+                |> List.concatMap (\r -> List.range 0 (p.cols - 1) |> List.map (parkedCar r))
+    in
+    Svg.g [ SAttr.transform ("translate(" ++ num p.pos.x ++ "," ++ num p.pos.y ++ ") rotate(" ++ num deg ++ ")") ]
+        ([ Svg.rect [ SAttr.x (num (-hw + 3)), SAttr.y (num (-hh + 4)), SAttr.width (num lotW), SAttr.height (num lotH), SAttr.rx "4", SAttr.fill "#000000", SAttr.opacity "0.28" ] []
+         , Svg.rect [ SAttr.x (num -hw), SAttr.y (num -hh), SAttr.width (num lotW), SAttr.height (num lotH), SAttr.rx "4", SAttr.fill "#2c333f", SAttr.stroke "#64748b", SAttr.strokeWidth "1.5" ] []
+         ]
+            ++ allBayLines
+            ++ allParkedCars
+        )
+
+
+renderFoodTruck : { pos : Vec2, angle : Float, color : String, stripeColor : String } -> Svg msg
+renderFoodTruck f =
+    let
+        deg =
+            f.angle * 180.0 / pi
+    in
+    Svg.g [ SAttr.transform ("translate(" ++ num f.pos.x ++ "," ++ num f.pos.y ++ ") rotate(" ++ num deg ++ ")") ]
+        [ -- Shadow
+          Svg.rect [ SAttr.x "-17", SAttr.y "-7", SAttr.width "38", SAttr.height "18", SAttr.rx "3", SAttr.fill "#000000", SAttr.opacity "0.35" ] []
+
+        -- Serving awning extending off side
+        , Svg.rect [ SAttr.x "-14", SAttr.y "7", SAttr.width "24", SAttr.height "7.5", SAttr.rx "1.5", SAttr.fill f.stripeColor, SAttr.stroke "#0f172a", SAttr.strokeWidth "0.8" ] []
+        , Svg.line [ SAttr.x1 "-12", SAttr.y1 "10.8", SAttr.x2 "8", SAttr.y2 "10.8", SAttr.stroke f.color, SAttr.strokeWidth "6", SAttr.strokeDasharray "4 4" ] []
+
+        -- Main van body + cab windshield + roof AC unit
+        , Svg.rect [ SAttr.x "-18", SAttr.y "-9", SAttr.width "36", SAttr.height "17", SAttr.rx "3", SAttr.fill f.color, SAttr.stroke "#0f172a", SAttr.strokeWidth "1.2" ] []
+        , Svg.rect [ SAttr.x "-16", SAttr.y "-7", SAttr.width "24", SAttr.height "13", SAttr.rx "1.5", SAttr.fill f.stripeColor, SAttr.opacity "0.28" ] []
+        , Svg.rect [ SAttr.x "10", SAttr.y "-6.8", SAttr.width "5.5", SAttr.height "12.6", SAttr.rx "1.5", SAttr.fill "#1e293b" ] []
+        , Svg.rect [ SAttr.x "-9", SAttr.y "-4.5", SAttr.width "8", SAttr.height "8", SAttr.rx "1.2", SAttr.fill "#cbd5e1", SAttr.stroke "#475569", SAttr.strokeWidth "0.7" ] []
+
+        -- Two retro patio picnic umbrellas near the serving counter
+        , Svg.circle [ SAttr.cx "-7", SAttr.cy "21", SAttr.r "5.2", SAttr.fill f.color, SAttr.stroke "#0f172a", SAttr.strokeWidth "0.7" ] []
+        , Svg.circle [ SAttr.cx "-7", SAttr.cy "21", SAttr.r "1.5", SAttr.fill f.stripeColor ] []
+        , Svg.circle [ SAttr.cx "7", SAttr.cy "21", SAttr.r "5.2", SAttr.fill f.stripeColor, SAttr.stroke "#0f172a", SAttr.strokeWidth "0.7" ] []
+        , Svg.circle [ SAttr.cx "7", SAttr.cy "21", SAttr.r "1.5", SAttr.fill f.color ] []
+        ]
+
+
+renderAdBanner : { pos : Vec2, angle : Float, width : Float, bgColor : String, accentColor : String, label : String } -> Svg msg
+renderAdBanner b =
+    let
+        deg =
+            b.angle * 180.0 / pi
+
+        hw =
+            b.width * 0.5
+    in
+    Svg.g [ SAttr.transform ("translate(" ++ num b.pos.x ++ "," ++ num b.pos.y ++ ") rotate(" ++ num deg ++ ")") ]
+        [ -- Support shadow & metallic frame
+          Svg.rect [ SAttr.x (num (-hw + 1.5)), SAttr.y "-4.5", SAttr.width (num b.width), SAttr.height "11", SAttr.rx "1.5", SAttr.fill "#000000", SAttr.opacity "0.35" ] []
+        , Svg.rect [ SAttr.x (num -hw), SAttr.y "-6", SAttr.width (num b.width), SAttr.height "12", SAttr.rx "1.8", SAttr.fill b.bgColor, SAttr.stroke "#0f172a", SAttr.strokeWidth "1" ] []
+        , Svg.rect [ SAttr.x (num (-hw + 1)), SAttr.y "-5", SAttr.width "4", SAttr.height "10", SAttr.fill b.accentColor ] []
+        , Svg.rect [ SAttr.x (num (hw - 5)), SAttr.y "-5", SAttr.width "4", SAttr.height "10", SAttr.fill b.accentColor ] []
+        , Svg.text_
+            [ SAttr.x "0"
+            , SAttr.y "2.8"
+            , SAttr.fill b.accentColor
+            , SAttr.fontSize "7.5"
+            , SAttr.fontFamily "monospace"
+            , SAttr.textAnchor "middle"
+            ]
+            [ Svg.text b.label ]
+        ]
+
+
+renderPaddockTent : { pos : Vec2, angle : Float, color : String } -> Svg msg
+renderPaddockTent t =
+    let
+        deg =
+            t.angle * 180.0 / pi
+    in
+    Svg.g [ SAttr.transform ("translate(" ++ num t.pos.x ++ "," ++ num t.pos.y ++ ") rotate(" ++ num deg ++ ")") ]
+        [ Svg.rect [ SAttr.x "-17", SAttr.y "-15", SAttr.width "38", SAttr.height "34", SAttr.rx "3", SAttr.fill "#000000", SAttr.opacity "0.3" ] []
+        , Svg.rect [ SAttr.x "-19", SAttr.y "-17", SAttr.width "38", SAttr.height "34", SAttr.rx "2.5", SAttr.fill "#f8fafc", SAttr.stroke "#0f172a", SAttr.strokeWidth "1.2" ] []
+        , Svg.polygon [ SAttr.points "-19,-17 19,-17 0,0", SAttr.fill t.color, SAttr.opacity "0.9" ] []
+        , Svg.polygon [ SAttr.points "-19,17 19,17 0,0", SAttr.fill t.color, SAttr.opacity "0.75" ] []
+        , Svg.line [ SAttr.x1 "-19", SAttr.y1 "-17", SAttr.x2 "19", SAttr.y2 "17", SAttr.stroke "#1e293b", SAttr.strokeWidth "0.9", SAttr.opacity "0.55" ] []
+        , Svg.line [ SAttr.x1 "19", SAttr.y1 "-17", SAttr.x2 "-19", SAttr.y2 "17", SAttr.stroke "#1e293b", SAttr.strokeWidth "0.9", SAttr.opacity "0.55" ] []
+        , Svg.circle [ SAttr.cx "0", SAttr.cy "0", SAttr.r "2.4", SAttr.fill "#0f172a" ] []
+        ]
+
+
+renderMarshalPost : { pos : Vec2, angle : Float } -> Svg msg
+renderMarshalPost m =
+    let
+        deg =
+            m.angle * 180.0 / pi
+    in
+    Svg.g [ SAttr.transform ("translate(" ++ num m.pos.x ++ "," ++ num m.pos.y ++ ") rotate(" ++ num deg ++ ")") ]
+        [ Svg.rect [ SAttr.x "-7", SAttr.y "-6", SAttr.width "16", SAttr.height "14", SAttr.rx "2", SAttr.fill "#000000", SAttr.opacity "0.3" ] []
+        , Svg.rect [ SAttr.x "-8", SAttr.y "-7", SAttr.width "16", SAttr.height "14", SAttr.rx "2", SAttr.fill "#f8fafc", SAttr.stroke "#0f172a", SAttr.strokeWidth "1" ] []
+        , Svg.rect [ SAttr.x "-6", SAttr.y "-5", SAttr.width "12", SAttr.height "4.5", SAttr.fill "#facc15" ] []
+        , Svg.circle [ SAttr.cx "4", SAttr.cy "3", SAttr.r "2.2", SAttr.fill "#f97316" ] []
+        ]
 
 
 renderPitBuilding : { pos : Vec2, angle : Float, width : Float } -> Svg msg
@@ -2103,16 +1977,34 @@ renderCarFrontWheels vid rotInt =
                 , renderWheel 7.5 6.8 5.6 3.2 rot "#cbd5e1"
                 ]
 
+        RallyTurbo ->
+            Svg.g []
+                [ renderWheel 8.6 -7.6 6.2 3.0 rot "#facc15"
+                , renderWheel 8.6 7.6 6.2 3.0 rot "#facc15"
+                ]
+
         GtCoupe ->
             Svg.g []
                 [ renderWheel 9.5 -7.8 6.4 2.8 rot "#94a3b8"
                 , renderWheel 9.5 7.8 6.4 2.8 rot "#94a3b8"
                 ]
 
+        MuscleV8 ->
+            Svg.g []
+                [ renderWheel 10.2 -8.2 6.8 3.0 rot "#e2e8f0"
+                , renderWheel 10.2 8.2 6.8 3.0 rot "#e2e8f0"
+                ]
+
         FormulaV8 ->
             Svg.g []
                 [ renderWheel 10.0 -8.0 7.2 3.8 rot "#facc15"
                 , renderWheel 10.0 8.0 7.2 3.8 rot "#facc15"
+                ]
+
+        LmpProto ->
+            Svg.g []
+                [ renderWheel 10.5 -8.3 6.8 2.8 rot "#10b981"
+                , renderWheel 10.5 8.3 6.8 2.8 rot "#10b981"
                 ]
 
 
@@ -2150,6 +2042,12 @@ renderCarEffects vid isBraking isThrottling =
                 , brakeGlow -11.5 -3.0 3.0 1.9
                 ]
 
+        RallyTurbo ->
+            Svg.g []
+                [ exhaustFlame -16.0 -4.2
+                , brakeGlow -15.4 -5.2 5.2 2.2
+                ]
+
         GtCoupe ->
             Svg.g []
                 [ exhaustFlame -17.6 -3.5
@@ -2157,10 +2055,24 @@ renderCarEffects vid isBraking isThrottling =
                 , brakeGlow -16.4 -5.0 5.0 2.3
                 ]
 
+        MuscleV8 ->
+            Svg.g []
+                [ exhaustFlame -18.8 -4.8
+                , exhaustFlame -18.8 4.8
+                , brakeGlow -17.6 -5.4 5.4 2.5
+                ]
+
         FormulaV8 ->
             Svg.g []
                 [ exhaustFlame -16.8 0
                 , brakeGlow -17.2 -0.6 0.6 2.1
+                ]
+
+        LmpProto ->
+            Svg.g []
+                [ exhaustFlame -18.6 -2.2
+                , exhaustFlame -18.6 2.2
+                , brakeGlow -18.4 -5.4 5.4 2.4
                 ]
 
 
@@ -2206,6 +2118,51 @@ renderCarChassis vid primary accent =
                 , Svg.circle [ SAttr.cx "-0.5", SAttr.cy "0", SAttr.r "3.5", SAttr.fill "#f8fafc", SAttr.stroke "#0f172a", SAttr.strokeWidth "0.9" ] []
                 , Svg.path [ SAttr.d "M 0.8 -2.3 A 2.6 2.6 0 0 1 0.8 2.3 L 2.2 1.6 A 2.1 2.1 0 0 0 2.2 -1.6 Z", SAttr.fill "#0f172a" ] []
                 , Svg.circle [ SAttr.cx "-1.7", SAttr.cy "-1.2", SAttr.r "1.0", SAttr.fill "#ffffff", SAttr.opacity "0.7" ] []
+                ]
+
+        RallyTurbo ->
+            Svg.g []
+                [ -- Drop shadow
+                  Svg.rect [ SAttr.x "-13.5", SAttr.y "-5.5", SAttr.width "30", SAttr.height "17", SAttr.rx "3.6", SAttr.fill "#000000", SAttr.opacity "0.35" ] []
+
+                -- Bright quad rally fog-light beams
+                , Svg.polygon [ SAttr.points "15.2,-6.0 29.0,-10.5 29.0,10.5 15.2,6.0", SAttr.fill "#fef08a", SAttr.opacity "0.14" ] []
+
+                -- Chunky gravel rear tires + red rally mudflaps
+                , renderWheel -8.8 -7.8 6.4 3.0 0 "#facc15"
+                , renderWheel -8.8 7.8 6.4 3.0 0 "#facc15"
+                , Svg.rect [ SAttr.x "-14.2", SAttr.y "-8.4", SAttr.width "2.2", SAttr.height "2.4", SAttr.fill "#dc2626" ] []
+                , Svg.rect [ SAttr.x "-14.2", SAttr.y "6.0", SAttr.width "2.2", SAttr.height "2.4", SAttr.fill "#dc2626" ] []
+
+                -- Single chunky rally exhaust pipe
+                , Svg.rect [ SAttr.x "-16.4", SAttr.y "-5.2", SAttr.width "2.4", SAttr.height "2.0", SAttr.fill "#cbd5e1" ] []
+
+                -- Boxy widebody WRC hatchback chassis
+                , Svg.rect [ SAttr.x "-15.0", SAttr.y "-8.2", SAttr.width "30.0", SAttr.height "16.4", SAttr.rx "3.4", SAttr.fill primary, SAttr.stroke "#0f172a", SAttr.strokeWidth "1.1" ] []
+
+                -- Bold rally chevron / side graphics
+                , Svg.polygon [ SAttr.points "-12,-8.0 2,-8.0 8,-4.5 -6,-4.5", SAttr.fill accent, SAttr.opacity "0.9" ] []
+                , Svg.polygon [ SAttr.points "-12,8.0 2,8.0 8,4.5 -6,4.5", SAttr.fill accent, SAttr.opacity "0.9" ] []
+
+                -- Hood intercooler scoop & vents
+                , Svg.rect [ SAttr.x "5.5", SAttr.y "-2.8", SAttr.width "4.2", SAttr.height "5.6", SAttr.rx "1.0", SAttr.fill "#0f172a", SAttr.stroke accent, SAttr.strokeWidth "0.6" ] []
+
+                -- Cabin glass + rally roof air scoop
+                , Svg.rect [ SAttr.x "-9.8", SAttr.y "-6.2", SAttr.width "14.8", SAttr.height "12.4", SAttr.rx "2.4", SAttr.fill "#0f172a", SAttr.stroke "#334155", SAttr.strokeWidth "0.7" ] []
+                , Svg.rect [ SAttr.x "-7.2", SAttr.y "-5.0", SAttr.width "8.6", SAttr.height "10.0", SAttr.rx "1.4", SAttr.fill primary ] []
+                , Svg.rect [ SAttr.x "-2.2", SAttr.y "-1.8", SAttr.width "3.0", SAttr.height "3.6", SAttr.rx "0.8", SAttr.fill accent ] []
+
+                -- Quad rally nose light pod
+                , Svg.rect [ SAttr.x "13.2", SAttr.y "-6.0", SAttr.width "2.4", SAttr.height "12.0", SAttr.rx "1", SAttr.fill "#1e293b" ] []
+                , Svg.circle [ SAttr.cx "14.8", SAttr.cy "-4.2", SAttr.r "1.3", SAttr.fill "#fef9c3" ] []
+                , Svg.circle [ SAttr.cx "14.8", SAttr.cy "-1.4", SAttr.r "1.3", SAttr.fill "#fef9c3" ] []
+                , Svg.circle [ SAttr.cx "14.8", SAttr.cy "1.4", SAttr.r "1.3", SAttr.fill "#fef9c3" ] []
+                , Svg.circle [ SAttr.cx "14.8", SAttr.cy "4.2", SAttr.r "1.3", SAttr.fill "#fef9c3" ] []
+
+                -- Tall boxy WRC rear wing with endplates
+                , Svg.rect [ SAttr.x "-15.8", SAttr.y "-8.4", SAttr.width "3.8", SAttr.height "16.8", SAttr.rx "1", SAttr.fill primary, SAttr.stroke "#0f172a", SAttr.strokeWidth "0.9" ] []
+                , Svg.rect [ SAttr.x "-15.6", SAttr.y "-8.4", SAttr.width "3.4", SAttr.height "1.8", SAttr.fill accent ] []
+                , Svg.rect [ SAttr.x "-15.6", SAttr.y "6.6", SAttr.width "3.4", SAttr.height "1.8", SAttr.fill accent ] []
                 ]
 
         GtCoupe ->
@@ -2267,6 +2224,51 @@ renderCarChassis vid primary accent =
                 , Svg.rect [ SAttr.x "-16.3", SAttr.y "3.4", SAttr.width "1.4", SAttr.height "3.2", SAttr.rx "0.5", SAttr.fill "#991b1b" ] []
                 ]
 
+        MuscleV8 ->
+            Svg.g []
+                [ -- Drop shadow
+                  Svg.rect [ SAttr.x "-15.5", SAttr.y "-6.0", SAttr.width "35", SAttr.height "18", SAttr.rx "3.6", SAttr.fill "#000000", SAttr.opacity "0.38" ] []
+
+                -- Classic warm headlight beams
+                , Svg.polygon [ SAttr.points "17.5,-6.6 30.0,-10.0 30.0,-3.0 17.5,-4.0", SAttr.fill "#fef08a", SAttr.opacity "0.14" ] []
+                , Svg.polygon [ SAttr.points "17.5,4.0 30.0,3.0 30.0,10.0 17.5,6.6", SAttr.fill "#fef08a", SAttr.opacity "0.14" ] []
+
+                -- Extra-wide rear drag/muscle slicks
+                , renderWheel -10.2 -8.4 7.4 3.4 0 "#e2e8f0"
+                , renderWheel -10.2 8.4 7.4 3.4 0 "#e2e8f0"
+
+                -- Dual chrome exhaust tips
+                , Svg.rect [ SAttr.x "-19.0", SAttr.y "-5.8", SAttr.width "2.4", SAttr.height "2.0", SAttr.fill "#cbd5e1" ] []
+                , Svg.rect [ SAttr.x "-19.0", SAttr.y "3.8", SAttr.width "2.4", SAttr.height "2.0", SAttr.fill "#cbd5e1" ] []
+
+                -- Chrome front & rear bumpers
+                , Svg.rect [ SAttr.x "16.4", SAttr.y "-8.6", SAttr.width "2.0", SAttr.height "17.2", SAttr.rx "0.8", SAttr.fill "#e2e8f0", SAttr.stroke "#475569", SAttr.strokeWidth "0.6" ] []
+                , Svg.rect [ SAttr.x "-18.4", SAttr.y "-8.6", SAttr.width "2.0", SAttr.height "17.2", SAttr.rx "0.8", SAttr.fill "#e2e8f0", SAttr.stroke "#475569", SAttr.strokeWidth "0.6" ] []
+
+                -- Long squared-off classic muscle body
+                , Svg.rect [ SAttr.x "-17.4", SAttr.y "-9.0", SAttr.width "34.8", SAttr.height "18.0", SAttr.rx "3.2", SAttr.fill primary, SAttr.stroke "#0f172a", SAttr.strokeWidth "1.1" ] []
+
+                -- Thick twin matte stripes
+                , Svg.rect [ SAttr.x "-17.0", SAttr.y "-3.6", SAttr.width "34.0", SAttr.height "2.8", SAttr.fill accent, SAttr.opacity "0.88" ] []
+                , Svg.rect [ SAttr.x "-17.0", SAttr.y "0.8", SAttr.width "34.0", SAttr.height "2.8", SAttr.fill accent, SAttr.opacity "0.88" ] []
+
+                -- Exposed chrome supercharger blower scoop on hood
+                , Svg.rect [ SAttr.x "5.2", SAttr.y "-3.0", SAttr.width "7.6", SAttr.height "6.0", SAttr.rx "1.2", SAttr.fill "#cbd5e1", SAttr.stroke "#0f172a", SAttr.strokeWidth "0.9" ] []
+                , Svg.rect [ SAttr.x "11.0", SAttr.y "-2.2", SAttr.width "2.0", SAttr.height "4.4", SAttr.rx "0.6", SAttr.fill "#ef4444" ] []
+
+                -- Fastback cabin + rear window louvers
+                , Svg.rect [ SAttr.x "-11.5", SAttr.y "-6.8", SAttr.width "15.2", SAttr.height "13.6", SAttr.rx "2.4", SAttr.fill "#0f172a", SAttr.stroke "#334155", SAttr.strokeWidth "0.7" ] []
+                , Svg.rect [ SAttr.x "-5.2", SAttr.y "-5.4", SAttr.width "6.2", SAttr.height "10.8", SAttr.rx "1.4", SAttr.fill primary ] []
+                , Svg.line [ SAttr.x1 "-7.0", SAttr.y1 "-5.6", SAttr.x2 "-7.0", SAttr.y2 "5.6", SAttr.stroke "#334155", SAttr.strokeWidth "1.1" ] []
+                , Svg.line [ SAttr.x1 "-9.2", SAttr.y1 "-5.6", SAttr.x2 "-9.2", SAttr.y2 "5.6", SAttr.stroke "#334155", SAttr.strokeWidth "1.1" ] []
+
+                -- Round dual headlights + retro red bar taillights
+                , Svg.circle [ SAttr.cx "16.0", SAttr.cy "-5.8", SAttr.r "1.8", SAttr.fill "#fef9c3" ] []
+                , Svg.circle [ SAttr.cx "16.0", SAttr.cy "5.8", SAttr.r "1.8", SAttr.fill "#fef9c3" ] []
+                , Svg.rect [ SAttr.x "-17.5", SAttr.y "-7.2", SAttr.width "1.5", SAttr.height "4.4", SAttr.fill "#b91c1c" ] []
+                , Svg.rect [ SAttr.x "-17.5", SAttr.y "2.8", SAttr.width "1.5", SAttr.height "4.4", SAttr.fill "#b91c1c" ] []
+                ]
+
         FormulaV8 ->
             Svg.g []
                 [ -- Drop shadow
@@ -2323,6 +2325,54 @@ renderCarChassis vid primary accent =
                 , Svg.rect [ SAttr.x "-16.6", SAttr.y "-1.1", SAttr.width "1.6", SAttr.height "2.2", SAttr.fill "#991b1b" ] []
                 ]
 
+        LmpProto ->
+            Svg.g []
+                [ -- Drop shadow
+                  Svg.rect [ SAttr.x "-16.5", SAttr.y "-6.5", SAttr.width "37", SAttr.height "19", SAttr.rx "5.5", SAttr.fill "#000000", SAttr.opacity "0.36" ] []
+
+                -- Crisp white-yellow endurance LED headlight beams
+                , Svg.polygon [ SAttr.points "17.5,-7.0 32.0,-10.5 32.0,-2.5 17.5,-4.0", SAttr.fill "#e0f2fe", SAttr.opacity "0.16" ] []
+                , Svg.polygon [ SAttr.points "17.5,4.0 32.0,2.5 32.0,10.5 17.5,7.0", SAttr.fill "#e0f2fe", SAttr.opacity "0.16" ] []
+
+                -- Shrouded rear wheels
+                , renderWheel -10.8 -8.4 7.0 2.8 0 "#10b981"
+                , renderWheel -10.8 8.4 7.0 2.8 0 "#10b981"
+
+                -- Carbon front splitter & rear diffuser
+                , Svg.rect [ SAttr.x "15.5", SAttr.y "-8.4", SAttr.width "3.2", SAttr.height "16.8", SAttr.rx "2.0", SAttr.fill "#0f172a" ] []
+                , Svg.rect [ SAttr.x "-18.8", SAttr.y "-7.2", SAttr.width "3.0", SAttr.height "14.4", SAttr.rx "1.0", SAttr.fill "#0f172a" ] []
+
+                -- Sculpted endurance LMP closed-wheel bodywork
+                , Svg.rect [ SAttr.x "-17.6", SAttr.y "-9.2", SAttr.width "35.6", SAttr.height "18.4", SAttr.rx "5.2", SAttr.fill primary, SAttr.stroke "#0f172a", SAttr.strokeWidth "1.1" ] []
+
+                -- Swept factory accent livery & sculpted sidepod cutouts
+                , Svg.polygon [ SAttr.points "15.5,-3.6 3.0,-8.8 -14.5,-8.8 -14.5,-5.0 2.0,-4.4", SAttr.fill accent ] []
+                , Svg.polygon [ SAttr.points "15.5,3.6 3.0,8.8 -14.5,8.8 -14.5,5.0 2.0,4.4", SAttr.fill accent ] []
+                , Svg.rect [ SAttr.x "-5.0", SAttr.y "-8.2", SAttr.width "9.5", SAttr.height "2.2", SAttr.rx "0.8", SAttr.fill "#0f172a", SAttr.opacity "0.8" ] []
+                , Svg.rect [ SAttr.x "-5.0", SAttr.y "6.0", SAttr.width "9.5", SAttr.height "2.2", SAttr.rx "0.8", SAttr.fill "#0f172a", SAttr.opacity "0.8" ] []
+
+                -- Front fender aerodynamic wheel-arch vents
+                , Svg.rect [ SAttr.x "8.2", SAttr.y "-8.0", SAttr.width "5.2", SAttr.height "2.2", SAttr.rx "0.8", SAttr.fill "#1e293b" ] []
+                , Svg.rect [ SAttr.x "8.2", SAttr.y "5.8", SAttr.width "5.2", SAttr.height "2.2", SAttr.rx "0.8", SAttr.fill "#1e293b" ] []
+
+                -- Teardrop closed-cockpit bubble canopy + gloss highlight
+                , Svg.ellipse [ SAttr.cx "1.2", SAttr.cy "0", SAttr.rx "7.4", SAttr.ry "3.6", SAttr.fill "#0f172a", SAttr.stroke "#334155", SAttr.strokeWidth "0.8" ] []
+                , Svg.ellipse [ SAttr.cx "2.8", SAttr.cy "-1.0", SAttr.rx "3.6", SAttr.ry "1.1", SAttr.fill "#94a3b8", SAttr.opacity "0.42" ] []
+
+                -- Central aero shark-fin spine running back to the rear wing
+                , Svg.rect [ SAttr.x "-16.8", SAttr.y "-1.1", SAttr.width "12.8", SAttr.height "2.2", SAttr.rx "0.8", SAttr.fill "#0f172a" ] []
+                , Svg.rect [ SAttr.x "-16.4", SAttr.y "-0.5", SAttr.width "11.5", SAttr.height "1.0", SAttr.fill accent ] []
+
+                -- Endurance LED headlight strips
+                , Svg.rect [ SAttr.x "15.2", SAttr.y "-7.6", SAttr.width "2.4", SAttr.height "3.8", SAttr.rx "1.0", SAttr.fill "#e0f2fe" ] []
+                , Svg.rect [ SAttr.x "15.2", SAttr.y "3.8", SAttr.width "2.4", SAttr.height "3.8", SAttr.rx "1.0", SAttr.fill "#e0f2fe" ] []
+
+                -- Massive full-width endurance carbon rear wing + endplates
+                , Svg.rect [ SAttr.x "-18.8", SAttr.y "-9.4", SAttr.width "3.8", SAttr.height "18.8", SAttr.rx "1", SAttr.fill "#0f172a", SAttr.stroke accent, SAttr.strokeWidth "0.7" ] []
+                , Svg.rect [ SAttr.x "-19.0", SAttr.y "-9.6", SAttr.width "4.6", SAttr.height "1.8", SAttr.fill accent ] []
+                , Svg.rect [ SAttr.x "-19.0", SAttr.y "7.8", SAttr.width "4.6", SAttr.height "1.8", SAttr.fill accent ] []
+                ]
+
 
 
 -- OVERLAYS: MINIMAP, COUNTDOWN, PAUSE, RESULTS, TOUCH CONTROLS ----------------
@@ -2343,18 +2393,7 @@ viewMinimapOverlay model =
         vb =
             num tr.boundsMinX ++ " " ++ num tr.boundsMinY ++ " " ++ num w ++ " " ++ num h
     in
-    div
-        [ style "position" "absolute"
-        , style "right" "14px"
-        , style "bottom" "14px"
-        , style "width" "175px"
-        , style "height" "124px"
-        , style "background" "rgba(15, 23, 42, 0.82)"
-        , style "border" "2px solid #334155"
-        , style "border-radius" "10px"
-        , style "padding" "6px"
-        , style "pointer-events" "none"
-        ]
+    div [ class "rc-minimap" ]
         [ Svg.svg [ SAttr.viewBox vb, SAttr.width "100%", SAttr.height "100%" ]
             (Lazy.lazy renderMinimapTrack tr
                 :: List.map
@@ -2416,77 +2455,25 @@ viewPhaseOverlay model =
                 litLights =
                     clamp 0 3 (4 - countNum)
             in
-            div
-                [ style "position" "absolute"
-                , style "inset" "0"
-                , style "display" "flex"
-                , style "flex-direction" "column"
-                , style "align-items" "center"
-                , style "justify-content" "center"
-                , style "pointer-events" "none"
-                ]
-                [ div
-                    [ style "background" "rgba(15, 23, 42, 0.88)"
-                    , style "border" "2px solid #334155"
-                    , style "border-radius" "14px"
-                    , style "padding" "16px 28px"
-                    , style "text-align" "center"
-                    ]
-                    [ div [ style "display" "flex", style "gap" "12px", style "justify-content" "center", style "margin-bottom" "8px" ]
+            div [ class "rc-countdown-wrap" ]
+                [ div [ class "rc-countdown-card" ]
+                    [ div [ class "rc-lights-row" ]
                         (List.range 1 3
                             |> List.map
                                 (\i ->
                                     div
-                                        [ style "width" "26px"
-                                        , style "height" "26px"
-                                        , style "border-radius" "50%"
-                                        , style "background"
-                                            (if i <= litLights then
-                                                "#ef4444"
-
-                                             else
-                                                "#1e293b"
-                                            )
-                                        , style "border" "2px solid #475569"
-                                        , style "box-shadow"
-                                            (if i <= litLights then
-                                                "0 0 14px #ef4444"
-
-                                             else
-                                                "none"
-                                            )
-                                        ]
+                                        [ classList [ ( "rc-light-bulb", True ), ( "is-lit", i <= litLights ) ] ]
                                         []
                                 )
                         )
-                    , div
-                        [ style "font-family" "monospace"
-                        , style "font-size" "44px"
-                        , style "font-weight" "900"
-                        , style "color" "#fde047"
-                        , style "line-height" "1"
-                        ]
-                        [ text label ]
-                    , div [ style "font-size" "11px", style "color" "#94a3b8", style "margin-top" "4px" ]
-                        [ text "Hold W / ↑ to launch!" ]
+                    , div [ class "rc-countdown-num" ] [ text label ]
+                    , div [ class "rc-countdown-hint" ] [ text "Hold W / ↑ to launch!" ]
                     ]
                 ]
 
         Racing ->
             if model.raceTime < 0.85 then
-                div
-                    [ style "position" "absolute"
-                    , style "top" "18%"
-                    , style "left" "50%"
-                    , style "transform" "translateX(-50%)"
-                    , style "pointer-events" "none"
-                    , style "font-family" "monospace"
-                    , style "font-size" "52px"
-                    , style "font-weight" "900"
-                    , style "color" "#22c55e"
-                    , style "text-shadow" "0 4px 16px rgba(0,0,0,0.7)"
-                    ]
-                    [ text "GO!" ]
+                div [ class "rc-go-banner" ] [ text "GO!" ]
 
             else
                 text ""
@@ -2497,28 +2484,13 @@ viewPhaseOverlay model =
 
 viewPauseOverlay : Html Msg
 viewPauseOverlay =
-    div
-        [ style "position" "absolute"
-        , style "inset" "0"
-        , style "background" "rgba(9, 15, 26, 0.72)"
-        , style "display" "flex"
-        , style "align-items" "center"
-        , style "justify-content" "center"
-        ]
-        [ div
-            [ style "background" "#111c33"
-            , style "border" "2px solid #334155"
-            , style "border-radius" "14px"
-            , style "padding" "24px 32px"
-            , style "text-align" "center"
-            , style "min-width" "260px"
-            ]
-            [ h2 [ style "margin" "0 0 16px 0", style "color" "#f8fafc", style "letter-spacing" "1.5px" ]
-                [ text "PAUSED" ]
-            , div [ style "display" "flex", style "flex-direction" "column", style "gap" "10px" ]
-                [ primaryModalBtn "#22c55e" "#052e16" "Resume Race (P)" TogglePause
-                , primaryModalBtn "#38bdf8" "#082f49" "Restart Race (R)" RestartRace
-                , primaryModalBtn "#334155" "#f8fafc" "Back to Garage" BackToSetup
+    div [ class "rc-modal-backdrop" ]
+        [ div [ class "rc-pause-card" ]
+            [ h2 [ class "rc-pause-title" ] [ text "PAUSED" ]
+            , div [ class "rc-modal-stack" ]
+                [ primaryModalBtn "is-green" "Resume Race (P)" TogglePause
+                , primaryModalBtn "is-blue" "Restart Race (R)" RestartRace
+                , primaryModalBtn "is-slate" "Back to Garage" BackToSetup
                 ]
             ]
         ]
@@ -2547,42 +2519,21 @@ viewResultsOverlay model =
                 _ ->
                     "FINISHED P" ++ String.fromInt rank
     in
-    div
-        [ style "position" "absolute"
-        , style "inset" "0"
-        , style "background" "rgba(9, 15, 26, 0.78)"
-        , style "display" "flex"
-        , style "align-items" "center"
-        , style "justify-content" "center"
-        , style "padding" "16px"
-        ]
-        [ div
-            [ style "background" "#111c33"
-            , style "border" "2px solid #38bdf8"
-            , style "border-radius" "14px"
-            , style "padding" "22px 26px"
-            , style "width" "100%"
-            , style "max-width" "540px"
-            ]
-            [ div [ style "text-align" "center", style "margin-bottom" "14px" ]
-                [ div [ style "font-size" "11px", style "color" "#94a3b8", style "font-weight" "800", style "letter-spacing" "1.2px" ]
-                    [ text (model.track.name ++ " · " ++ vehicleName model.selectedVehicle) ]
-                , h2 [ style "margin" "4px 0 0 0", style "font-size" "24px", style "color" "#fde047", style "font-weight" "900" ]
-                    [ text headline ]
+    div [ class "rc-modal-backdrop" ]
+        [ div [ class "rc-results-card" ]
+            [ div [ class "rc-results-header" ]
+                [ div [ class "rc-results-sub" ]
+                    [ text (model.track.name ++ " · " ++ vehicleName model.selectedVehicle ++ " · " ++ difficultyName model.difficulty ++ " AI") ]
+                , h2 [ class "rc-results-title" ] [ text headline ]
                 ]
-            , table
-                [ style "width" "100%"
-                , style "border-collapse" "collapse"
-                , style "font-size" "13px"
-                , style "margin-bottom" "18px"
-                ]
+            , table [ class "rc-results-table" ]
                 [ thead []
-                    [ tr [ style "border-bottom" "1px solid #334155", style "color" "#94a3b8", style "font-size" "11px" ]
-                        [ th [ style "text-align" "left", style "padding" "6px" ] [ text "POS" ]
-                        , th [ style "text-align" "left", style "padding" "6px" ] [ text "DRIVER" ]
-                        , th [ style "text-align" "right", style "padding" "6px" ] [ text "BEST LAP" ]
-                        , th [ style "text-align" "right", style "padding" "6px" ] [ text "TOTAL" ]
-                        , th [ style "text-align" "right", style "padding" "6px" ] [ text "HITS" ]
+                    [ tr []
+                        [ th [] [ text "POS" ]
+                        , th [] [ text "DRIVER" ]
+                        , th [ class "is-right" ] [ text "BEST LAP" ]
+                        , th [ class "is-right" ] [ text "TOTAL" ]
+                        , th [ class "is-right" ] [ text "HITS" ]
                         ]
                     ]
                 , tbody []
@@ -2592,39 +2543,16 @@ viewResultsOverlay model =
                                 isYou =
                                     c.driver == Human
                             in
-                            tr
-                                [ style "background"
-                                    (if isYou then
-                                        "rgba(56, 189, 248, 0.16)"
-
-                                     else
-                                        "transparent"
-                                    )
-                                , style "border-bottom" "1px solid #1e293b"
-                                , style "font-weight"
-                                    (if isYou then
-                                        "800"
-
-                                     else
-                                        "400"
-                                    )
-                                ]
-                                [ td [ style "padding" "7px 6px", style "font-family" "monospace", style "color" "#fde047" ]
+                            tr [ classList [ ( "is-you", isYou ) ] ]
+                                [ td [ class "rc-results-pos" ]
                                     [ text ("P" ++ String.fromInt (i + 1)) ]
-                                , td [ style "padding" "7px 6px", style "display" "flex", style "align-items" "center", style "gap" "8px" ]
-                                    [ span
-                                        [ style "display" "inline-block"
-                                        , style "width" "10px"
-                                        , style "height" "10px"
-                                        , style "border-radius" "50%"
-                                        , style "background" c.color
-                                        ]
-                                        []
+                                , td [ class "rc-results-driver" ]
+                                    [ span [ class "rc-driver-dot", style "background" c.color ] []
                                     , text c.name
                                     ]
-                                , td [ style "padding" "7px 6px", style "text-align" "right", style "font-family" "monospace", style "color" "#22c55e" ]
+                                , td [ class "rc-results-best is-right" ]
                                     [ text (Maybe.map Game.formatTime c.bestLapTime |> Maybe.withDefault "--:--.--") ]
-                                , td [ style "padding" "7px 6px", style "text-align" "right", style "font-family" "monospace" ]
+                                , td [ class "rc-results-mono is-right" ]
                                     [ text
                                         (case c.finishTime of
                                             Just t ->
@@ -2634,86 +2562,55 @@ viewResultsOverlay model =
                                                 "Lap " ++ String.fromInt c.lap
                                         )
                                     ]
-                                , td [ style "padding" "7px 6px", style "text-align" "right", style "font-family" "monospace", style "color" "#94a3b8" ]
+                                , td [ class "rc-results-hits is-right" ]
                                     [ text (String.fromInt c.collisionsCount) ]
                                 ]
                         )
                         ranked
                     )
                 ]
-            , div [ style "display" "flex", style "gap" "10px" ]
-                [ primaryModalBtn "#22c55e" "#052e16" "Race Again" RestartRace
-                , primaryModalBtn "#38bdf8" "#082f49" "Garage & Upgrades" BackToSetup
+            , div [ class "rc-modal-row" ]
+                [ primaryModalBtn "is-green" "Race Again" RestartRace
+                , primaryModalBtn "is-blue" "Garage & Upgrades" BackToSetup
                 ]
             ]
         ]
 
 
-primaryModalBtn : String -> String -> String -> Msg -> Html Msg
-primaryModalBtn bg fg label msg =
-    button
-        [ Events.onClick msg
-        , style "flex" "1"
-        , style "background" bg
-        , style "color" fg
-        , style "border" "none"
-        , style "border-radius" "8px"
-        , style "padding" "11px 16px"
-        , style "font-size" "14px"
-        , style "font-weight" "900"
-        , style "cursor" "pointer"
-        ]
+primaryModalBtn : String -> String -> Msg -> Html Msg
+primaryModalBtn toneClass label msg =
+    button [ Events.onClick msg, class ("rc-modal-btn " ++ toneClass) ]
         [ text label ]
 
 
 viewTouchControls : Model -> Html Msg
 viewTouchControls model =
-    div
-        [ style "position" "absolute"
-        , style "left" "16px"
-        , style "right" "205px"
-        , style "bottom" "16px"
-        , style "display" "flex"
-        , style "justify-content" "space-between"
-        , style "align-items" "flex-end"
-        , style "pointer-events" "none"
-        ]
-        [ div [ style "display" "flex", style "gap" "10px", style "pointer-events" "auto" ]
-            [ touchPadBtn "◀" "left" model.keys.left "#334155"
-            , touchPadBtn "▶" "right" model.keys.right "#334155"
+    div [ class "rc-touch-bar" ]
+        [ div [ class "rc-touch-group" ]
+            [ touchPadBtn "◀" "left" model.keys.left "is-steer"
+            , touchPadBtn "▶" "right" model.keys.right "is-steer"
             ]
-        , div [ style "display" "flex", style "gap" "10px", style "pointer-events" "auto" ]
-            [ touchPadBtn "DRIFT" "drift" model.keys.handbrake "#a855f7"
-            , touchPadBtn "BRAKE" "brake" model.keys.down "#dc2626"
-            , touchPadBtn "GAS" "gas" model.keys.up "#16a34a"
+        , div [ class "rc-touch-group" ]
+            [ touchPadBtn "DRIFT" "drift" model.keys.handbrake "is-drift"
+            , touchPadBtn "BRAKE" "brake" model.keys.down "is-brake"
+            , touchPadBtn "GAS" "gas" model.keys.up "is-gas"
             ]
         ]
 
 
 touchPadBtn : String -> String -> Bool -> String -> Html Msg
-touchPadBtn label ctrl active bg =
+touchPadBtn label ctrl active toneClass =
     button
         [ Events.onMouseDown (TouchControl ctrl True)
         , Events.onMouseUp (TouchControl ctrl False)
         , Events.onMouseLeave (TouchControl ctrl False)
         , Events.preventDefaultOn "touchstart" (Decode.succeed ( TouchControl ctrl True, True ))
         , Events.preventDefaultOn "touchend" (Decode.succeed ( TouchControl ctrl False, True ))
-        , style "min-width" "64px"
-        , style "height" "56px"
-        , style "border-radius" "12px"
-        , style "border" "2px solid rgba(255,255,255,0.35)"
-        , style "background" bg
-        , style "opacity"
-            (if active then
-                "1.0"
-
-             else
-                "0.72"
-            )
-        , style "color" "#ffffff"
-        , style "font-weight" "900"
-        , style "font-size" "14px"
-        , style "cursor" "pointer"
+        , classList
+            [ ( "rc-touch-btn", True )
+            , ( toneClass, True )
+            , ( "is-active", active )
+            ]
         ]
         [ text label ]
 

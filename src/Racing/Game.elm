@@ -27,6 +27,7 @@ import Racing.Model
         , CameraMode(..)
         , Car
         , ControlInput
+        , Difficulty(..)
         , DriverKind(..)
         , KeyState
         , Model
@@ -41,6 +42,7 @@ import Racing.Model
         , Vec2
         , VehicleId(..)
         , emptyKeyState
+        , opponentCount
         , stockUpgrades
         )
 import Racing.Physics as Physics
@@ -74,7 +76,7 @@ init =
     , selectedVehicle = Kart125
     , upgrades = stockUpgrades
     , totalLaps = 3
-    , aiCount = 5
+    , difficulty = Easy
     , track = initialTrack
     , phase = Countdown 3.0
     , raceTime = 0.0
@@ -117,8 +119,8 @@ update msg model =
         SetLaps laps ->
             { model | totalLaps = clamp 1 10 laps }
 
-        SetAiCount count ->
-            { model | aiCount = clamp 0 5 count }
+        SetDifficulty diff ->
+            { model | difficulty = diff }
 
         StartRace ->
             startRace model
@@ -247,7 +249,7 @@ stepFixed dt humanInput model =
                     case car.driver of
                         Human ->
                             if car.finished then
-                                Ai.computeInputWithQuery model.track q model.cars { skill = 0.5, aggression = 0.2, lineOffset = 0 } car
+                                Ai.computeInputWithQuery model.track q model.cars { skill = 0.5, aggression = 0.2, lineOffset = 0, difficulty = Easy } car
 
                             else
                                 humanInput
@@ -394,13 +396,13 @@ startRace model =
                 Track.getTrack model.selectedTrack
 
         totalCars =
-            1 + model.aiCount
+            1 + opponentCount
 
         grid =
             Track.startingGrid track totalCars
 
         aiEntries =
-            List.take model.aiCount aiRoster
+            aiRosterFor model.difficulty
 
         ( playerColor, playerAccent ) =
             Vehicle.vehicleColors model.selectedVehicle
@@ -484,16 +486,16 @@ startRace model =
             }
 
         aiSlots =
-            List.take model.aiCount grid
+            List.take opponentCount grid
 
         playerSlot =
             grid
-                |> List.drop model.aiCount
+                |> List.drop opponentCount
                 |> List.head
                 |> Maybe.withDefault { pos = { x = 500, y = 200 }, angle = 0, trackDist = 0 }
 
         aiCars =
-            List.map3 makeAiCar (List.range 0 (model.aiCount - 1)) aiEntries aiSlots
+            List.map3 makeAiCar (List.range 0 (opponentCount - 1)) aiEntries aiSlots
 
         playerCar =
             makePlayerCar playerSlot
@@ -525,37 +527,104 @@ type alias AiRosterEntry =
     }
 
 
-aiRoster : List AiRosterEntry
-aiRoster =
+{-| Build the 7-opponent AI grid tailored to Easy, Medium, or Hard difficulty.
+Easy preserves the original approachable baseline; Medium and Hard scale up both
+driver skill/racing craft and opponent upgrade stages.
+-}
+aiRosterFor : Difficulty -> List AiRosterEntry
+aiRosterFor diff =
+    let
+        scaleUpgrade bonus lvl =
+            Vehicle.clampUpgrade (lvl + bonus)
+
+        scaleUpgrades bonus u =
+            { engine = scaleUpgrade bonus u.engine
+            , tires = scaleUpgrade bonus u.tires
+            , brakes = scaleUpgrade bonus u.brakes
+            , aero = scaleUpgrade bonus u.aero
+            }
+
+        tune entry =
+            case diff of
+                Easy ->
+                    entry
+
+                Medium ->
+                    let
+                        p =
+                            entry.profile
+                    in
+                    { entry
+                        | upgrades = scaleUpgrades 1 entry.upgrades
+                        , profile =
+                            { p
+                                | skill = min 0.99 (p.skill + 0.08)
+                                , aggression = min 0.85 (p.aggression + 0.14)
+                                , difficulty = Medium
+                            }
+                    }
+
+                Hard ->
+                    let
+                        p =
+                            entry.profile
+                    in
+                    { entry
+                        | upgrades = scaleUpgrades 3 entry.upgrades
+                        , profile =
+                            { p
+                                | skill = min 1.0 (p.skill + 0.14)
+                                , aggression = min 0.96 (p.aggression + 0.25)
+                                , difficulty = Hard
+                            }
+                    }
+    in
+    List.map tune easyAiRoster
+
+
+easyAiRoster : List AiRosterEntry
+easyAiRoster =
     [ { name = "V. Rossi"
       , color = "#a855f7"
       , accent = "#f5d0fe"
       , upgrades = { engine = 2, tires = 2, brakes = 2, aero = 2 }
-      , profile = { skill = 0.94, aggression = 0.65, lineOffset = -9.0 }
+      , profile = { skill = 0.94, aggression = 0.65, lineOffset = -10.0, difficulty = Easy }
       }
     , { name = "K. Sato"
       , color = "#10b981"
       , accent = "#d1fae5"
       , upgrades = { engine = 1, tires = 2, brakes = 1, aero = 1 }
-      , profile = { skill = 0.90, aggression = 0.55, lineOffset = 10.0 }
+      , profile = { skill = 0.91, aggression = 0.55, lineOffset = 10.0, difficulty = Easy }
       }
     , { name = "M. Weber"
       , color = "#eab308"
       , accent = "#fef9c3"
       , upgrades = { engine = 1, tires = 1, brakes = 1, aero = 1 }
-      , profile = { skill = 0.87, aggression = 0.5, lineOffset = -4.0 }
+      , profile = { skill = 0.88, aggression = 0.5, lineOffset = -5.0, difficulty = Easy }
       }
     , { name = "E. Silva"
       , color = "#ec4899"
       , accent = "#fce7f3"
       , upgrades = { engine = 0, tires = 1, brakes = 1, aero = 0 }
-      , profile = { skill = 0.84, aggression = 0.45, lineOffset = 13.0 }
+      , profile = { skill = 0.85, aggression = 0.45, lineOffset = 12.0, difficulty = Easy }
       }
     , { name = "T. Novak"
       , color = "#06b6d4"
       , accent = "#cffafe"
       , upgrades = stockUpgrades
-      , profile = { skill = 0.80, aggression = 0.4, lineOffset = -13.0 }
+      , profile = { skill = 0.82, aggression = 0.4, lineOffset = -12.0, difficulty = Easy }
+      }
+    , { name = "L. Moreau"
+      , color = "#84cc16"
+      , accent = "#ecfccb"
+      , upgrades = stockUpgrades
+      , profile = { skill = 0.79, aggression = 0.35, lineOffset = 6.0, difficulty = Easy }
+      }
+    , { name = "D. Conti"
+      , color = "#f43f5e"
+      , accent = "#ffe4e6"
+      , upgrades = stockUpgrades
+      , profile = { skill = 0.76, aggression = 0.3, lineOffset = -2.0, difficulty = Easy }
       }
     ]
 
